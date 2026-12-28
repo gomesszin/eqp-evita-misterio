@@ -1,0 +1,6 @@
+{
+  "name": "Tira-Teima",
+  "description": "Campeonato de conhecimentos sobre futebol para 4 amigos, com duas semifinais simultâneas e uma grande final.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

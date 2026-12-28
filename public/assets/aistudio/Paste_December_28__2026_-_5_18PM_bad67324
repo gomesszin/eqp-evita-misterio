@@ -1,0 +1,479 @@
+Tira-Teima
+Gemini
+boa tarde
+Crie um site de competição de conhecimentos sobre futebol para exatamente 4 amigos.
+O campeonato terá duas semifinais simultâneas e uma grande final.
+Crie uma identidade visual moderna, com temática futebolística, utilizando preto, verde, branco e detalhes em amarelo.
+A tela inicial deve ter:
+Nome original para o jogo.
+Botão criar partida.
+Botão entrar em partida.
+Campo para apelido.
+Código de acesso à sala.
+Crie uma sala de espera para os quatro jogadores.
+O site deve funcionar em celulares, tablets e computadores.
+Não crie perguntas automaticamente. Eu já tenho todas as perguntas prontas.
+Nesta etapa, desenvolva a estrutura visual e a navegação.
+Gemini Helium
+Ran for 2 min 12 s
+
+Worked for 2 min 12 s
+Gerar identidade visual e imagens do estádio
+Concluída
+Configurar tema, fontes e navegação
+Concluída
+Criar tela inicial e entrada na sala
+Concluída
+Construir sala de espera dos 4 amigos
+Concluída
+Desenhar chaveamento, semifinais e final
+Concluída
+Revisar compilação e responsividade
+Concluída
+Criei a estrutura visual e a navegação do Tira-Teima com tema futebolístico em preto, verde, branco e detalhes em amarelo, adaptado para celulares, tablets e computadores.
+O site já conta com a tela inicial (apelido, código de acesso à sala, criar e entrar em partida), a sala de espera para exatamente 4 jogadores com divisão entre Semifinal A e B, o chaveamento interativo e as prévias das arenas das semifinais simultâneas e da grande final. Nenhuma pergunta foi criada automaticamente — o espaço das arenas ficou reservado para você adicionar suas próprias perguntas nas próximas etapas.
+Nesta fase, os dados da sala e os avanços de chave funcionam como prévia local no navegador para facilitar a navegação; quando quiser avançar, posso conectar a sala online em tempo real e o editor das suas perguntas.
+mude o nome do jogo para EQUIPE EVITA MISTÉRIO e Implemente o multiplayer real no site.
+Utilize Supabase para banco de dados e sincronização em tempo real.
+Permitir exatamente 4 jogadores.
+Criar salas privadas com códigos.
+Cada jogador escolhe seu apelido.
+Mostrar os participantes conectados.
+Impedir a entrada de um quinto jogador.
+Somente o anfitrião poderá iniciar.
+Permitir que os quatro joguem em dispositivos diferentes.
+Não simular jogadores. O multiplayer precisa funcionar de verdade.
+Preserve o projeto existente.
+Gemini Helium
+Ran for 28 s
+
+Worked for 28 s
+Já atualizei o nome do jogo para EQUIPE EVITA MISTÉRIO em todo o projeto.
+Para ativar o banco de dados em tempo real e o multiplayer de verdade para os 4 jogadores em dispositivos diferentes, confirme a configuração exibida na tela e eu finalizo toda a integração na sequência.
+Firebase terms accepted, continue setting up database.
+Gemini Helium
+Ran for 4 min 19 s
+
+Worked for 4 min 19 s
+Renomear o jogo para EQUIPE EVITA MISTÉRIO
+Concluída
+Configurar Firebase e regras de segurança
+Concluída
+Criar serviço de salas e sincronização real
+Concluída
+Atualizar tela inicial e entrada com Google
+Concluída
+Conectar sala de espera e chaveamento real
+Concluída
+Testar compilação, regras e validação
+Não iniciada
+O jogo foi renomeado para EQUIPE EVITA MISTÉRIO e o multiplayer real entre dispositivos diferentes está ativo usando Firebase Firestore com login Google (em vez de Supabase, pois o Firestore é o banco em tempo real nativo configurado neste ambiente).
+Cada sala privada gera um código de 6 caracteres (e link de convite), permite apenas o apelido escolhido por cada pessoa, exibe o status de conexão ao vivo sem nenhum jogador simulado, bloqueia a entrada de um 5º participante diretamente no banco de dados e libera o botão de iniciar exclusivamente para o anfitrião quando os 4 jogadores estiverem na sala. Recomendo revisar as regras de segurança em firestore.rules antes de compartilhar o site em larga escala.
+
+Firebase Firestore has been connected
+You can add, view & edit your data, or review settings
+Implemente as duas semifinais do campeonato.SEMIFINAL 1:Jogador 1 contra Jogador 2.SEMIFINAL 2:Jogador 3 contra Jogador 4.REGRAS:- As duas semifinais começam simultaneamente.- Cada confronto possui perguntas próprias.- Cada confronto possui placar independente.- Cada confronto possui cronômetro independente.- Os jogadores respondem pelo próprio dispositivo.- As duas partidas acontecem ao mesmo tempo.- O vencedor de cada confronto avança para a grande final.Criar uma representação visual dos dois confrontos.Não iniciar a final até que as duas semifinais tenham terminado.
+Gemini Helium
+Ran for 3 min 8 s
+
+Worked for 3 min 8 s
+Atualizar banco e regras das semifinais
+Concluída
+Criar serviço em tempo real dos confrontos
+Concluída
+Criar editor de perguntas por semifinal
+Concluída
+Construir arena simultânea das semifinais
+Concluída
+Conectar bloqueio da final e chaveamento
+Concluída
+Compilar, validar regras e revisar
+Não iniciada
+Implementei as duas semifinais simultâneas do EQUIPE EVITA MISTÉRIO em tempo real: Semifinal 1 (Jogador 1 × Jogador 2) e Semifinal 2 (Jogador 3 × Jogador 4) iniciam juntas quando o anfitrião dá o pontapé inicial com os 4 jogadores conectados.
+Cada confronto tem placar independente, cronômetro sincronizado separado, área própria para o anfitrião cadastrar suas perguntas (nenhuma pergunta é gerada automaticamente) e envio de respostas diretamente do dispositivo de cada jogador — jogadores só conseguem responder à própria partida. A Grande Final fica bloqueada tanto na interface quanto nas regras do banco de dados até que as duas semifinais sejam encerradas com seus respectivos vencedores.
+Implemente o sistema de perguntas nas semifinais e na final.Todas as perguntas devem ter CINCO alternativas:A, B, C, D e E.FUNCIONAMENTO:- Cada jogador responde individualmente.- Cada resposta correta vale 1 ponto.- Respostas erradas não pontuam.- Cronômetro sincronizado.- Revelar a resposta correta após todos responderem ou o tempo acabar.- Atualizar o placar em tempo real.- Impedir respostas duplicadas.CADASTRO:Criar uma área para inserir minhas próprias perguntas, com:- Enunciado.- Cinco alternativas.- Resposta correta.- Fase correspondente.Eu já tenho todas as perguntas. Não gerar perguntas automaticamente.Permitir cadastrar, editar e excluir perguntas.As perguntas devem ser organizadas separadamente para semifinais e final.
+Gemini Helium
+Ran for 2 min 44 s
+
+Worked for 2 min 44 s
+Atualizar banco e regras para 5 alternativas e final
+Concluída
+Atualizar serviço de perguntas, edição e auto-revelação
+Concluída
+Atualizar gerenciador de perguntas com A–E e edição
+Concluída
+Integrar perguntas nas semifinais e na grande final
+Concluída
+Compilar, validar e conferir responsividade
+Concluída
+O sistema de perguntas com cinco alternativas (A, B, C, D e E) está implementado nas duas semifinais e na Grande Final, com resposta individual, bloqueio de respostas duplicadas, pontuação automática (+1 para acerto e 0 para erro), cronômetro sincronizado e revelação automática da resposta correta assim que todos respondem ou o tempo acaba.
+Na área Gerenciar perguntas, você pode cadastrar, editar e excluir suas próprias questões separadas por fase (Semifinal 1, Semifinal 2 e Grande Final), informando enunciado, cinco alternativas, resposta correta e tempo. Nenhuma pergunta foi criada automaticamente.
+onde gerencio as perguntas?
+Gemini Helium
+Ran for 7 s
+
+Worked for 8 s
+Os botões para gerenciar as perguntas aparecem apenas para o anfitrião depois que você cria uma partida:
+Na Sala de Espera: logo abaixo dos cards das semifinais, clique em Semifinal 1, Semifinal 2 ou Grande Final na barra Perguntas próprias (5 alternativas: A a E).
+Nas Semifinais ou na Grande Final: clique no botão Gerenciar perguntas no canto superior direito da tela (ou em Perguntas dentro do cartão de cada confronto).
+Dentro desse painel você escolhe a fase nas abas superiores e pode cadastrar, editar e excluir cada pergunta com as cinco alternativas (A a E).
+Agora implemente a GRANDE FINAL.FUNCIONAMENTO:- Os dois vencedores das semifinais se enfrentam.- A final só começa quando as duas semifinais terminarem.- Mostrar os nomes dos finalistas.- Criar uma contagem regressiva antes do início.- Utilizar as perguntas cadastradas especificamente para a final.- Todas as perguntas possuem cinco alternativas: A, B, C, D e E.- Cada acerto vale 1 ponto.- Cronômetro sincronizado.- Mostrar placar atualizado.- Em caso de empate, realizar pergunta extra.ENCERRAMENTO:- Anunciar o campeão.- Mostrar o vice-campeão.- Exibir as pontuações.- Criar uma tela especial de vitória.Não criar disputa de terceiro lugar.
+Gemini Helium
+Ran for 2 min 25 s
+
+Worked for 2 min 25 s
+Inspecionar estrutura atual da Grande Final
+Concluída
+Adicionar contagem regressiva e desempate no banco
+Concluída
+Atualizar fluxo de perguntas extras e finalização
+Concluída
+Criar contagem regressiva e tela especial de vitória
+Concluída
+Compilar, validar e conferir responsividade
+Concluída
+A Grande Final está implementada: ela só é liberada após o término das duas semifinais, exibe os nomes dos dois finalistas e abre com uma contagem regressiva sincronizada de 10 segundos antes da disputa (com botão Iniciar agora para o anfitrião).
+As perguntas exclusivas da final usam cinco alternativas (A a E), placar em tempo real (+1 por acerto) e cronômetro sincronizado; em caso de empate ao término das perguntas, o encerramento é bloqueado e o app orienta o cadastro e lançamento de uma pergunta extra de desempate. Assim que o vencedor é coroado, todos os dispositivos exibem a tela especial de vitória com o campeão, o vice-campeão, as pontuações finais e o resumo das semifinais — sem disputa de terceiro lugar.
+Revise todo o projeto sem recriá-lo.Teste o funcionamento completo:1. Criar sala.2. Entrar com quatro jogadores.3. Iniciar partida.4. Realizar as duas semifinais simultaneamente.5. Classificar os dois vencedores.6. Iniciar a grande final.7. Registrar respostas com cinco alternativas.8. Atualizar pontuações.9. Resolver empates.10. Anunciar o campeão.Corrija problemas de sincronização, cronômetros, pontuação e conexão entre dispositivos.Não adicione funcionalidades desnecessárias.Quero um site simples, bonito e totalmente funcional para jogar com meus três amigos.
+Gemini Helium
+Ran for 1 min 57 s
+
+Worked for 1 min 57 s
+Auditar criação, entrada e conexão da sala
+Concluída
+Auditar semifinais, cronômetros e sincronização
+Concluída
+Auditar final, respostas, empate e vitória
+Concluída
+Corrigir falhas encontradas e reforçar regras
+Concluída
+Compilar, validar e testar build final
+Concluída
+Revisei todo o fluxo do campeonato (da criação da sala ao anúncio do campeão) e corrigi os principais problemas de sincronização, cronômetro, conexão e empate encontrados:
+Reconexão e salas: jogadores que recarregam ou voltam à sala agora caem direto na fase ativa (semifinais, final ou tela de vitória), o status Conectado/Ausente se atualiza automaticamente a cada 15 segundos, salas já encerradas não prendem mais quem quer criar um novo campeonato e os dados antigos são limpos ao sair ou trocar de sala.
+Semifinais simultâneas e cronômetros: os botões de cada semifinal agora funcionam de forma independente (uma não trava a outra na tela do anfitrião), os cronômetros ressincronizam imediatamente ao voltar para a aba no celular ou computador e a revelação automática tenta novamente caso ocorra oscilação de rede.
+Pontuação, empates e erros: mensagens de erro passaram a aparecer também nas telas de chaveamento e arena, a ordenação das perguntas foi estabilizada, o botão inválido de voltar da final para as semifinais foi removido e a coroação rápida no chaveamento fica bloqueada enquanto a Grande Final estiver empatada (exigindo pergunta extra).
+O projeto compilou e passou nas verificações de código e regras do banco sem erros. Como não há jogadores simulados, vale fazer uma rodada rápida com as quatro contas reais antes da partida oficial para validar a experiência em cada celular.
+consegue adicionar umas perguntas que tenho aqui, são grandes quantidades e preciso que as alternativas sejam coerentes e para confundir o jogador,a resposta correta sendo uma e as outras sendo bem parelhas
+Gemini Helium
+Ran for 3 s
+
+Worked for 3 s
+Sim! Pode colar suas perguntas aqui (junto com a resposta correta de cada uma e, se já souber, a fase: Semifinal 1, Semifinal 2 ou Grande Final).
+Para cada pergunta, vou montar as 5 alternativas (A a E) com uma única resposta correta e quatro alternativas erradas bem coerentes e parecidas entre si para dificultar a escolha.
+O banco atual aceita até 30 perguntas por fase (90 no total). Se forem muitas e você quiser, quando mandar a lista também posso adicionar uma opção simples de colar e importar tudo de uma vez dentro de Gerenciar perguntas para você não precisar cadastrar uma por uma.
+Quem era o camisa 10 do Real Madrid na conquista da Champions League de 2022?
+Qual foi o adversário de Neymar na primeira partida dele no Maracanã, em 2009?
+Qual é a nacionalidade de Jhon Arias?
+De qual país é o time Al-Gharafa?
+Qual a nacionalidade do ex-jogador Abedi Pelé?
+Quem era o técnico do Corinthians campeão do Mundial de 2000?
+V ou F: Arjen Robben nunca passou por PSV ou Ajax na carreira.
+De qual time o Atlético Mineiro contratou o volante Fred?
+Qual time norte-americano o Botafogo enfrentou na Copa do Mundo de Clubes 2025?
+Cite os três grandes clubes conhecidos do Peru.
+Quem é o atual camisa 10 do Tottenham?
+Lewis Hamilton é torcedor de qual clube inglês?
+De qual estado brasileiro é o time Trem?
+O que significa dizer que um time "estacionou o ônibus"?
+Como é chamado o feito de marcar cinco gols em uma única partida?
+Em qual time Lukaku, Hakimi e Lautaro Martínez jogaram juntos?
+Qual é o primeiro nome do atacante Calleri?
+Quantos títulos mundiais tem o São Paulo?
+Modo Carreira: Yago Pikachu; Mohamed Salah; Pará; Buffon; Michael Olise.
+Entre Pato, Kaká, Robinho e Lúcio, quem ficou fora da Copa de 2010?
+Em que ano Ronaldinho Gaúcho venceu sua única Libertadores?
+Qual clube foi vice do Paulistão 2026 contra o Palmeiras?
+V ou F: a única derrota do Bayer Leverkusen em 2023/24 foi para a Atalanta na final da Conference League.
+Qual time se recusou a voltar para o segundo tempo da final da Sul-Americana?
+V ou F: o Flamengo é o único carioca a virar uma final de Libertadores.
+Qual ano marcou a última participação do Grêmio Barueri na Série A?
+Qual seleção ficou conhecida como "Dinamite Dinamarquesa" na Copa de 1986?
+Quantas Libertadores Pelé conquistou?
+Qual clube carioca tem o apelido de "Gigante da Colina"?
+Fora os quatro grandes, qual clube tem mais títulos do Paulistão?
+Qual Copa teve a disputa de terceiro lugar com mais gols?
+Em qual estádio ocorreu Cruzeiro 6 x 1 Atlético-MG em 2011?
+Qual clube argentino perdeu a final da Libertadores de 2000?
+Cite um dos três times canadenses da MLS.
+Quem é o maior artilheiro da história do Paulistão?
+Qual clube do G12 levou mais tempo para ganhar sua primeira Libertadores?
+Em qual estádio Neymar marcou o gol do Puskás de 2011?
+Quais jogadores do Vasco marcaram na final da Copa Mercosul de 2000?
+V ou F: o Grêmio foi o único time a vencer o Brasileirão invicto.
+Qual jogador fez a temporada mais goleadora da história da La Liga?
+Cite dois clubes paulistas campeões da Série B.
+Cite dois jogadores campeões olímpicos pelo Brasil no futebol.
+Em quais anos o São Paulo venceu o tri consecutivo do Brasileirão?
+Quem foi o capitão do título mundial do São Paulo em 2005?
+V ou F: o Internacional conquistou um Brasileirão invicto.
+Qual goleiro do Santos foi encoberto por Ronaldo Fenômeno?
+Entre Cebolinha, Arthur, Geromel e Douglas Costa, quem não ganhou a Libertadores de 2017 pelo Grêmio?
+Qual seleção o Brasil venceu na final da Copa das Confederações de 2009?
+Qual foi o placar da final da Libertadores de 2021?
+Qual clube Segundo Castillo treinava na Libertadores de 2025?
+Qual time sul-africano o Fluminense enfrentou na Copa do Mundo de Clubes?
+Quantas Copas do Mundo Pelé ganhou como jogador do Santos?
+Cite dois clubes do País Basco na La Liga.
+Qual clube do G12 teve o rebaixamento mais recente?
+Qual década não teve Copa do Mundo?
+Entre Holanda, França, Croácia e Bélgica, quem não foi à semifinal da Copa de 2018?
+Qual equipe o Santos derrotou na final da Copa do Brasil de 2010?
+Qual jogador foi expulso na final da Libertadores de 2022?
+Em quantas edições da Copa do Mundo Pelé marcou gols?
+Quem é o goleiro mais alto em atividade no Brasileirão 2026?
+Qual foi o primeiro estádio brasileiro a receber um jogo de Copa do Mundo?
+Quantos títulos mundiais somados têm os quatro grandes de São Paulo? (10s)
+Em qual estado fica a Academia de Futebol Pérolas Negras?
+V ou F: Harry Kane está no top 10 artilheiros da história do Bayern de Munique.
+Fora a Seleção, onde Neymar usou a camisa 10 pela primeira vez profissionalmente?
+Quem foi o primeiro Bola de Ouro a jogar pelo Al-Nassr?
+Charada: clube brasileiro com um dinamarquês, um ganês, um croata e um cabo-verdiano no elenco.
+De qual estado é o time Ji-Paraná?
+De qual cidade mineira é o Athletic?
+Nas 4 partidas oficiais como goleiro pelo Santos, quantos gols Pelé sofreu?
+Em qual time Özil, Podolski e Giroud jogaram juntos?
+Qual foi o placar do primeiro Gre-Nal da história (1909)?
+Em que ano o Bragantino virou Red Bull Bragantino?
+Entre Villasanti, Pavón, Mercado e Braian Aguirre, qual não é argentino?
+Qual lenda do rádio treinou o Flamengo em 1995?
+Qual seleção o atacante Júnior Moraes representava?
+Antes do Santos, por qual clube Pelé deu seus primeiros passos?
+Qual clube Ronaldinho representava no Mundial Sub-17 de 1997?
+Em qual clube italiano Maradona marcou seu primeiro gol, virou ídolo e dá nome ao estádio?
+Qual o nome do goleiro da Noruega que eliminou o Brasil na Copa de 2026?
+Quem marcou o último gol do Brasil contra a Espanha na Copa das Confederações 2013?
+Em qual estádio ocorreu a abertura da Copa de 2014?
+Como é conhecida a virada do Liverpool sobre o Milan na Champions?
+Complete os campeões da Libertadores: Boca (01), Olimpia (02), Boca (03), Once Caldas (04), São Paulo (05)...
+Em qual time Sneijder, Eto'o e Diego Milito jogaram juntos?
+Quem foi o campeão da Copa do Brasil de 2021?
+Qual clube revelou o atleta Nenê?
+Qual seleção sofreu o último gol de Cristiano Ronaldo por Portugal?
+Qual clube perdeu para o Santos na última rodada do Brasileirão 2014?
+Qual o nome do clássico entre Athletico-PR e Coritiba?
+Fora o PSG, por qual clube Ibrahimović mais marcou gols na carreira?
+Quem é o intruso entre os brasileiros que marcaram na final da Copa de 1970?
+Qual atacante sul-americano é chamado de "El Pistolero"?
+Quem era o camisa 10 do São Paulo no Mundial de 1992?
+Contra qual equipe o Vasco venceu sua primeira Libertadores?
+Qual o nome do atacante mexicano "Chicharito"?
+Qual o nome do clássico entre Náutico e Santa Cruz?
+Modo Carreira: Carlos Miguel; Luciano; Ivan Rakitić; Rodinei.
+V ou F: mais de 100 dos 195 países já jogaram uma Copa do Mundo.
+Quem foi o primeiro treinador africano na fase de liga da Champions?
+Quem era o camisa 9 do Palmeiras na Copa do Brasil de 2015?
+Qual foi a final da Liga Europa 2025/26?
+Quem era o capitão do Chelsea na Champions de 2021?
+Qual foi o último título da carreira de Toni Kroos?
+Qual jogador atuou com Cristiano Ronaldo, Messi e Neymar?
+Qual foi o primeiro clube do G12 rebaixado para a Série B?
+Quem é o maior artilheiro da história do Campeonato Carioca?
+Quem era o goleiro titular do Santos na final da Libertadores 2011?
+Qual foi o último clube da carreira de Renato Augusto?
+Qual foi o segundo clube da história a vencer a Champions?
+Quem foi o único brasileiro a marcar no 8 x 2 do Bayern sobre o Barcelona?
+Qual jogador do Palmeiras teve um bandeirão rasgado contra o Botafogo?
+Qual inglês fez 3 gols na final da Copa de 1966?
+Quais clubes estavam no grupo do Palmeiras na Libertadores de 2021?
+Cite dois uruguaios que jogaram pelo PSG.
+Quem fez o gol do Real Madrid nos acréscimos da final da Champions 2014?
+Qual ex-meia da Seleção é o "Canhotinha de Ouro"?
+Qual holandês ficou famoso por jogar de óculos?
+Quem fez o gol do São Paulo na final da Copa do Brasil 2023?
+Em qual estado brasileiro Pelé nasceu?
+Qual a nacionalidade do jogador mordido por Suárez na Copa 2014?
+Qual ex-meia do Vasco é o "Reizinho" em São Januário?
+Qual time brasileiro revelou Deco?
+Quem foi o primeiro brasileiro no Al-Hilal?
+Qual foi o último clube de Thierry Henry?
+Em qual país nasceu Clarence Seedorf?
+Quantos anos Pelé tinha na Copa de 1970?
+Qual técnico ficou famoso pela frase "O medo de perder tira a vontade de ganhar"?
+De qual clube é o trecho do hino: "Um orgulho que nem todos podem ter"?
+Quantas Libertadores têm Boca, River e Independiente somados?
+Qual é o primeiro clube vegano do mundo (Inglaterra)?
+Quais clubes fazem o clássico campineiro?
+O que é mais velho: Lamine Yamal ou o primeiro iPhone?
+V ou F: a Bola de Ouro de 1995 foi vencida por um africano.
+Em que ano o América-MG jogou a Libertadores pela primeira vez?
+V ou F: o Brasil marcou mais de 250 gols em Copas do Mundo.
+Qual clube argentino ganhou a Sul-Americana de 2007?
+Qual clube do G12 estava em campo no maior avistamento de OVNI de 1982?
+Qual o nome do jogador escalado irregularmente pela Portuguesa em 2013?
+Qual jogo teve o menor público da história do Maracanã?
+Qual atacante turco jogou por Coritiba e Corinthians?
+Entre Corinthians, São Paulo, Inter e Santos, quem não venceu o Mundial FIFA (2000–2012)?
+Qual clube Ronaldinho, Rivaldo, Ronaldo e Seedorf têm em comum?
+Qual a nacionalidade do primeiro Bola de Ouro a atuar no Brasil?
+Com a camisa de qual clube brasileiro Bob Marley foi fotografado?
+Para qual clube torce Tom Holland?
+Em que país nasceu o zagueiro Pepe?
+Complete os campeões da Libertadores: São Paulo (93), São Paulo (92), Colo-Colo (91)...
+Quem foi o capitão do Mundial do Santos de 1962?
+Qual o primeiro nome de Flaco López?
+Qual colombiano perdeu o pênalti pelo Tijuana contra o Atlético-MG em 2013?
+Quem fez o gol do título da Espanha na final da Copa do Mundo Feminina?
+De qual país é o Sabah FC (Champions 26/27)?
+Quem foi o camisa 10 do Corinthians na Libertadores de 2012?
+V ou F: o último clube brasileiro de Ronaldinho foi o Atlético-MG.
+De qual país é o Alajuelense?
+Em qual estado fica o clube Mixto?
+Quem treinava a Argentina campeã do mundo em 2022?
+Qual goleiro assumiu a titularidade do São Paulo após a aposentadoria de Rogério Ceni?
+Qual clube o Barcelona enfrentou na final da Champions de 2015?
+Qual ídolo do Liverpool é recordista de artilharias na era Premier League?
+Qual seleção é treinada por Xavi Hernández?
+Qual time de base é conhecido como "Filhos do Terrão"?
+Entre La Bombonera, São Januário, Benito Villamarín e Defensores del Chaco, qual não fica na América do Sul?
+Entre Argentina, França, Portugal e Marrocos, qual não foi à semifinal da Copa de 2022?
+Em que ano Neymar estreou profissionalmente pelo Santos?
+Entre Lewandowski, Kroos, Neuer e Müller, qual não é alemão?
+Quem gritou "Fala muito, fala muito" para o Tite?
+Para qual time torce o cantor Thiaguinho?
+Modo Carreira: Harry Kane; Everton Cebolinha; Leandro Paredes; Eduardo Sasha.
+Qual foi o primeiro clube europeu de Marquinhos?
+Qual técnico levou o Santos ao Brasileirão de 2002?
+Qual outro esporte Gustavo Scarpa pratica?
+Quais clubes formam o "Trio de Ferro" do ABC?
+Cite três campeões da Copa do Brasil fora de SP, RJ e MG.
+Qual o único meia campeão mundial por São Paulo e Corinthians?
+Quantos gols Neymar fez no Santos 4 x 5 Flamengo (2011)?
+Qual jogador japonês tem nome de forma geométrica?
+Cite um clube argentino verde e amarelo.
+Qual liga adotou o sistema de shootout?
+Quais as cores dos assentos do Maracanã?
+O que diz a frase em Libras que Pedro faz ao comemorar gols?
+Quem é o atual campeão catarinense?
+Qual jogador do Flamengo foi expulso na final da Libertadores 2019?
+De qual país é o Orlando Pirates?
+Qual francês foi vítima de extorsão no caso Benzema?
+Qual equipe a Fúria enfrentou na final da Kings Cup Brasil 2025?
+Qual seleção eliminou o Brasil nos pênaltis em 2022?
+Como se chama quando um jogador entra no lugar de outro aos 60 minutos?
+Entre Igor Jesus, Montoro, Tiquinho e Savarino, quem não ganhou a Libertadores 2024 pelo Botafogo?
+Cite dois argentinos que jogaram pelo Manchester United.
+Cite uma seleção treinada por Zico.
+Qual o único brasileiro campeão da Conmebol que nunca ganhou a Série A?
+Em qual país fica o Defensores del Chaco?
+Qual o atual time de Jamie Vardy?
+Quem era o camisa 9 do Vasco na Copa do Brasil 2011?
+Qual o clube mais jovem do G12?
+Quem era o goleiro do Grêmio na Batalha dos Aflitos?
+V ou F: Neymar entrou no top 10 maiores artilheiros da história do Santos.
+Qual seleção é a atual campeã olímpica no futebol?
+Quem fez o gol do título da Inglaterra na Euro Feminina 2022?
+Quantas paradas para substituição um time pode fazer?
+Em qual time de campo Falcão (futsal) jogou profissionalmente?
+Qual foi fundado primeiro: Flamengo ou Fluminense?
+Em qual estado o Sport Recife manda seus jogos?
+Qual jogador tem a temporada mais goleadora da história da Premier League?
+Como é chamado o trio Messi, Suárez e Neymar?
+Quem deu a assistência para o primeiro gol de Neymar pela Seleção principal?
+V ou F: São Paulo e Ponte Preta são os únicos paulistas que chegaram à final da Sul-Americana.
+Quantos gols Cristiano Ronaldo fez na final da Euro 2016?
+Tirando CR7, Messi e Neymar, qual jogador tem mais seguidores no Instagram?
+V ou F: Kelvin Oliveira precisou de mais de 35 jogos para chegar aos 100 gols na Kings League.
+Qual atacante francês virou ídolo do Tigres?
+Cite um peruano que jogou pelo Flamengo.
+V ou F: o capitão do Vasco na Libertadores de 1998 foi Mauro Galvão.
+Quem o Porto enfrentou na final do Mundial de 2004?
+Quem é a maior venda da história do Palmeiras?
+De qual clube é o trecho do hino: "Dentre os grandes és o primeiro"?
+Qual brasileiro tem o recorde de mais partidas na história do futebol?
+Por qual time Pelé conquistou o último título da carreira?
+De qual país é o FC Lugano?
+Qual time italiano tem uma cobra como mascote?
+Entre Bale, Hazard, Benzema e Modrić, quem não ganhou a Champions 2018 pelo Real?
+V ou F: o Corinthians ganhou a Libertadores de 2012 invicto.
+Entre Milito, Sneijder, Eto'o e Ibrahimović, quem não estava na Inter campeã da Champions 2010?
+Quem marcou o gol do Real Madrid na final da Champions 2022?
+Em qual time Mbappé e Falcao García jogaram juntos?
+Qual foi o primeiro brasileiro eliminado na pré-Libertadores?
+Por qual clube Romário entrou em campo aos 43 anos em 2009?
+Complete os campeões da Europa League: Aston Villa (26), Tottenham (25), Atalanta (24)...
+Em qual time Alex, Zinho e Paulo Nunes jogaram juntos?
+Qual clube perdeu a final da Libertadores 2020 para o Palmeiras?
+Qual campeão da Champions foi eliminado na fase de grupos da Copa do Mundo de Clubes 2025?
+Por qual clube Rivaldo ganhou a Champions de 2003?
+Para qual time torce a cantora Shakira?
+Quem fez o primeiro gol do Real Madrid na final da Champions 2024?
+Entre Modrić, Ramos, Bale e Marcelo, quem não marcou gol pelo Real em final de Champions?
+Qual clube o Fluminense eliminou nas quartas da Libertadores 2023?
+Qual foi o primeiro número usado por Memphis Depay no Corinthians?
+Qual time da 2ª divisão portuguesa disputou a Europa League nesta temporada?
+Modo Carreira: Vitor Roque; Thiago Silva; Rodri; Toni Kroos.
+Entre Adriano, Vágner Love, Guerrero e Ronaldo Fenômeno, quem não jogou por Corinthians e Flamengo?
+Qual clube o Palmeiras derrotou na final da Libertadores de 1999?
+V ou F: Neymar fez mais de 10 jogos pelo Al-Hilal.
+Quem abriu a reação do Liverpool na final da Champions 2005?
+Quais clubes estavam no grupo do Flamengo na Libertadores 2019?
+Quais clubes estavam no grupo do Botafogo na Libertadores 2024?
+Entre Emelec, Vasco, River Plate e Santos, quem não enfrentou o Corinthians no mata-mata da Libertadores 2012?
+Qual clube alemão foi o primeiro a ter uma treinadora mulher?
+Quais times jogaram a final do Carioca de 1981 (invasão de um ladrilheiro)?
+Qual é a figura do mascote do Manchester City?
+Complete os campeões da Champions: Bayern (01), Real (02), Milan (03)...
+Quem foi o artilheiro da Copa do Mundo de Clubes 2025?
+Por qual clube Ronaldo ganhou um torneio europeu?
+Qual time tem mais vice-campeonatos da Série B?
+Em qual clube Ronaldo, Beckham e Michael Owen jogaram juntos?
+Qual o atual time do colombiano Juan Cuadrado?
+Qual clube inglês foi comprado recentemente por grupo liderado por Alexandre Pato?
+Cite um jogador de Togo que jogou pelo Arsenal.
+Entre Ronaldo, Kaká, Beckham e Ronaldinho, quem não jogou por Real Madrid e Milan?
+Onde nasceu o volante Mineiro (São Paulo)?
+Quais clubes estavam no grupo do Fluminense na Libertadores 2023?
+Qual o nome do goleiro sérvio que atuou pelo Vasco?
+Em qual time Lewandowski, Gündoğan e Aubameyang jogaram juntos?
+Qual foi o placar de Fluminense x Itália em 2014?
+Entre Willian Arão, Arrascaeta, Vitinho e Léo Pereira, quem não estava no Flamengo de 2019?
+Tirando o Sporting, em qual clube Cristiano Ronaldo marcou menos gols na carreira?
+Em qual estádio argentino foi gravada a cena do filme "O Segredo dos Seus Olhos"?
+Qual francês fez o gol do Bayern na final da Champions 2020?
+Complete os campeões da Champions: United (99), Real (98), Borussia (97)...
+Qual espanhol perdeu o Mundial de 2006 para o Inter?
+Qual clube argentino é conhecido como "Pincha"?
+Em qual time Robinho, Diego e Elano jogaram juntos?
+Complete os campeões do Paulistão: Santos (07), Santos (06), São Paulo (05)...
+Contra quem o Real Madrid venceu sua primeira Champions League?
+Complete os campeões da Copa: Alemanha (14), Espanha (10), Itália (06)...
+Qual time revelou o volante Thiago Mendes?
+De qual clube Roberto Carlos saiu para jogar no Palmeiras?
+Qual ex-atacante do Santos ficou conhecido como "Canhão da Vila"?
+Complete os campeões do Carioca: Vasco (92), Vasco (93), Vasco (94)...
+Em qual time Vardy, Mahrez e Kanté jogaram juntos?
+Qual time o Flamengo eliminou nas quartas da Sul-Americana 2017?
+Qual o atual clube de Michael?
+Complete os campeões da Copa do Brasil: Cruzeiro (96), Grêmio (97), Palmeiras (98)...
+Entre Cruz Azul, Pachuca, Chivas e Tigres, qual mexicano nunca jogou uma final de Libertadores?
+Quantos gols Roberto Dinamite marcou na reestreia pelo Vasco em 1980?
+Em qual time Drogba e Sneijder jogaram juntos?
+Qual jogador empatou de cabeça para o Chelsea na final da Champions 2012?
+V ou F: o Chelsea venceu o Manchester na final da Champions 2012.
+Complete os campeões da Copa do Brasil: Fluminense (07), Flamengo (06), Paulista (05)...
+Quem foi o primeiro brasileiro a jogar no Barcelona?
+Qual goleiro do Liverpool fez a defesa decisiva contra Shevchenko em 2005?
+Em qual time James Rodríguez, Richarlison, Everton e Allan jogaram juntos?
+Qual time revelou James Rodríguez?
+Quem foi o capitão do penta do Brasil (2002)?
+Qual o nome do goleiro que sofreu o milésimo gol de Pelé?
+Quem foi o primeiro campeão brasileiro nos pontos corridos (2003)?
+Contra qual adversário Ronaldinho fez seu primeiro gol pela Seleção?
+Qual seleção mais eliminou o Brasil em Copas do Mundo?
+Qual jogador tem mais gols em uma única edição de Copa do Mundo?
+Em qual país nasceu Brahim Díaz?
+Qual país sediou a Copa de 2018?
+Qual campeão do mundo pelo Brasil é pai de Thiago e Rafinha Alcântara?
+Qual a nacionalidade de Aubameyang?
+Qual é o nome oficial do Barradão?
+Quem é o jogador mais jovem a vencer a Bola de Ouro?
+Qual clube é conhecido como "Esquadrão de Aço"?
+Qual foi o primeiro título nacional de Vanderlei Luxemburgo como treinador?
+De qual clube o Vasco contratou Vegetti em 2023?
+Em que ano Abel Ferreira chegou ao Palmeiras?
+Quem marcou o único gol do Brasil no 7 a 1?
+Qual seleção é conhecida como "Albiceleste"?
+Quais os seis times paulistas no Brasileirão?
+Quem foi o campeão da Copa do Brasil de 2008?
+Por quantos times Diego Souza jogou na carreira?

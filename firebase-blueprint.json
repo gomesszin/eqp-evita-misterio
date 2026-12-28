@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "Sala privada do campeonato EQUIPE EVITA MISTÉRIO limitada a exatamente 4 jogadores.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$",
+          "description": "Código privado único da sala."
+        },
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do anfitrião criador da sala."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "semifinals", "final", "finished"],
+          "description": "Fase atual do campeonato."
+        },
+        "playerCount": {
+          "type": "integer",
+          "description": "Quantidade atual de jogadores (1 a 4)."
+        },
+        "playerUids": {
+          "type": "array",
+          "description": "Lista limitada aos UIDs dos participantes conectados (máximo 4)."
+        },
+        "semiAWinnerUid": {
+          "type": "string",
+          "description": "UID do vencedor da Semifinal 1 ou null."
+        },
+        "semiBWinnerUid": {
+          "type": "string",
+          "description": "UID do vencedor da Semifinal 2 ou null."
+        },
+        "championUid": {
+          "type": "string",
+          "description": "UID do campeão da Grande Final ou null."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de servidor da criação da sala."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de servidor da última atualização da sala."
+        }
+      },
+      "required": [
+        "code",
+        "hostId",
+        "status",
+        "playerCount",
+        "playerUids",
+        "semiAWinnerUid",
+        "semiBWinnerUid",
+        "championUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Participante autenticado dentro de uma sala privada (sem PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 18
+        },
+        "slotIndex": {
+          "type": "integer"
+        },
+        "jerseyNumber": {
+          "type": "integer"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["host", "guest"]
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "slotIndex",
+        "jerseyNumber",
+        "role",
+        "ready",
+        "connected",
+        "joinedAt",
+        "lastSeenAt"
+      ]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Estado independente de um confronto (semi1, semi2 ou final) com placar, cronômetro e respostas próprias.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "enum": ["semi1", "semi2", "final"]
+        },
+        "roomCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24
+        },
+        "player1Uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "player2Uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["setup", "active", "finished"]
+        },
+        "currentQuestionIndex": {
+          "type": "integer"
+        },
+        "questionCount": {
+          "type": "integer"
+        },
+        "questionPhase": {
+          "type": "string",
+          "enum": ["waiting", "answering", "revealed"]
+        },
+        "questionDurationSec": {
+          "type": "integer"
+        },
+        "questionEndsAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "questionStartedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo sincronizado do início da leitura progressiva da pergunta."
+        },
+        "countdownEndsAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo sincronizado da contagem regressiva antes do início da Grande Final."
+        },
+        "score1": {
+          "type": "integer"
+        },
+        "score2": {
+          "type": "integer"
+        },
+        "p1AnsweredIndex": {
+          "type": "integer"
+        },
+        "p2AnsweredIndex": {
+          "type": "integer"
+        },
+        "p1Choice": {
+          "type": "integer"
+        },
+        "p2Choice": {
+          "type": "integer"
+        },
+        "p1Mode": {
+          "type": "string",
+          "enum": ["options", "guess"],
+          "description": "Modo de resposta travado do Jogador 1 (alternativas ou chute livre)."
+        },
+        "p2Mode": {
+          "type": "string",
+          "enum": ["options", "guess"],
+          "description": "Modo de resposta travado do Jogador 2 (alternativas ou chute livre)."
+        },
+        "p1GuessText": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Texto do chute livre enviado pelo Jogador 1."
+        },
+        "p2GuessText": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Texto do chute livre enviado pelo Jogador 2."
+        },
+        "winnerUid": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "roomCode",
+        "label",
+        "player1Uid",
+        "player2Uid",
+        "status",
+        "currentQuestionIndex",
+        "questionCount",
+        "questionPhase",
+        "questionDurationSec",
+        "questionEndsAt",
+        "score1",
+        "score2",
+        "p1AnsweredIndex",
+        "p2AnsweredIndex",
+        "p1Choice",
+        "p2Choice",
+        "winnerUid",
+        "updatedAt"
+      ]
+    },
+    "MatchQuestion": {
+      "title": "MatchQuestion",
+      "description": "Pergunta própria cadastrada pelo anfitrião para uma semifinal específica.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 280
+        },
+        "options": {
+          "type": "array",
+          "description": "Exatamente 5 alternativas (A, B, C, D e E)."
+        },
+        "correctIndex": {
+          "type": "integer",
+          "description": "Índice da alternativa correta (0 a 4)."
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "isExtra": {
+          "type": "boolean",
+          "description": "Indica se é uma pergunta extra de desempate."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "index",
+        "text",
+        "options",
+        "correctIndex",
+        "durationSec",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Salas privadas identificadas pelo código de 6 caracteres."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Subcoleção dos até 4 jogadores reais conectados."
+    },
+    "/rooms/{roomId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Documentos independentes de cada confronto (semi1, semi2 e final)."
+    },
+    "/rooms/{roomId}/matches/{matchId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/MatchQuestion" },
+      "description": "Perguntas próprias cadastradas pelo anfitrião para cada confronto."
+    }
+  }
+}
