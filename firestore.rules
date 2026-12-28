@@ -20,10 +20,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -297,7 +293,7 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidRoomCode(roomId);
       allow list: if isSignedIn() && request.auth.uid in resource.data.playerUids;
 
-      allow create: if isVerifiedUser()
+      allow create: if isSignedIn()
         && isValidRoomCode(roomId)
         && isValidRoomSchema(incoming(), roomId)
         && incoming().hostId == request.auth.uid
@@ -312,7 +308,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && existsAfter(playerDocPath(roomId, request.auth.uid));
 
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidRoomCode(roomId)
         && isValidRoomSchema(incoming(), roomId)
         && existing().status != 'finished'
@@ -406,7 +402,7 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isSignedIn()
         && isValidRoomCode(roomId)
         && existing().hostId == request.auth.uid;
 
@@ -420,7 +416,7 @@ service cloud.firestore {
         allow list: if isSignedIn()
           && isRoomMemberData(get(roomDocPath(roomId)).data);
 
-        allow create: if isVerifiedUser()
+        allow create: if isSignedIn()
           && isValidRoomCode(roomId)
           && isValidId(playerId)
           && playerId == request.auth.uid
@@ -450,7 +446,7 @@ service cloud.firestore {
             )
           );
 
-        allow update: if isVerifiedUser()
+        allow update: if isSignedIn()
           && isValidRoomCode(roomId)
           && isValidId(playerId)
           && isValidPlayerSchema(incoming(), playerId)
@@ -478,7 +474,7 @@ service cloud.firestore {
             )
           );
 
-        allow delete: if isVerifiedUser()
+        allow delete: if isSignedIn()
           && isValidRoomCode(roomId)
           && isValidId(playerId)
           && exists(roomDocPath(roomId))
@@ -507,7 +503,7 @@ service cloud.firestore {
         allow list: if isSignedIn()
           && isRoomMemberData(get(roomDocPath(roomId)).data);
 
-        allow create: if isVerifiedUser()
+        allow create: if isSignedIn()
           && isValidRoomCode(roomId)
           && isValidMatchId(matchId)
           && isValidMatchSchema(incoming(), roomId, matchId)
@@ -515,7 +511,7 @@ service cloud.firestore {
           && exists(roomDocPath(roomId))
           && get(roomDocPath(roomId)).data.hostId == request.auth.uid;
 
-        allow update: if isVerifiedUser()
+        allow update: if isSignedIn()
           && isValidRoomCode(roomId)
           && isValidMatchId(matchId)
           && isValidMatchSchema(incoming(), roomId, matchId)
@@ -660,7 +656,7 @@ service cloud.firestore {
             )
           );
 
-        allow delete: if isVerifiedUser()
+        allow delete: if isSignedIn()
           && isValidRoomCode(roomId)
           && isValidMatchId(matchId)
           && exists(roomDocPath(roomId))
@@ -678,7 +674,7 @@ service cloud.firestore {
             && isValidMatchId(matchId)
             && isRoomMemberData(get(roomDocPath(roomId)).data);
 
-          allow create: if isVerifiedUser()
+          allow create: if isSignedIn()
             && isValidRoomCode(roomId)
             && isValidMatchId(matchId)
             && isValidId(questionId)
@@ -687,7 +683,7 @@ service cloud.firestore {
             && exists(roomDocPath(roomId))
             && get(roomDocPath(roomId)).data.hostId == request.auth.uid;
 
-          allow update: if isVerifiedUser()
+          allow update: if isSignedIn()
             && isValidRoomCode(roomId)
             && isValidMatchId(matchId)
             && isValidId(questionId)
@@ -704,7 +700,7 @@ service cloud.firestore {
             && exists(roomDocPath(roomId))
             && get(roomDocPath(roomId)).data.hostId == request.auth.uid;
 
-          allow delete: if isVerifiedUser()
+          allow delete: if isSignedIn()
             && isValidRoomCode(roomId)
             && isValidMatchId(matchId)
             && isValidId(questionId)

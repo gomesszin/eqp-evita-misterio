@@ -10,13 +10,13 @@ const RULE_ITEMS = [
     index: '01.',
     title: 'Exatamente 4 participantes reais',
     description:
-      'Cada sala privada aceita no máximo quatro jogadores autenticados em celulares, tablets ou computadores diferentes. Quando a quarta vaga é preenchida, a entrada de um quinto jogador é bloqueada automaticamente.',
+      'Cada sala privada aceita no máximo quatro jogadores em celulares, tablets ou computadores diferentes. Quando a quarta vaga é preenchida, a entrada de um quinto jogador é bloqueada automaticamente.',
   },
   {
     index: '02.',
     title: 'Salas privadas com código exclusivo',
     description:
-      'O anfitrião cria a partida e gera um código único de 6 caracteres (ou link de convite). Cada participante entra com sua conta Google e escolhe apenas o apelido visível na sala.',
+      'O anfitrião cria a partida e gera um código único de 6 caracteres (ou link de convite). Basta digitar o apelido e entrar direto na sala, sem precisar fazer login.',
   },
   {
     index: '03.',

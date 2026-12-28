@@ -23,7 +23,7 @@ import {
   type SemifinalMatchDocument,
 } from './types/tournament';
 import { buildOrderedSlots, stripRoomCode } from './data/tournamentState';
-import { auth, signInWithGoogle, signOutUser } from './lib/firebase';
+import { auth, ensureAnonymousSession } from './lib/firebase';
 import {
   advanceToFinal,
   closeRoomAsHost,
@@ -65,7 +65,6 @@ export default function App() {
   const [currentScreen, setCurrentScreen] = useState<ScreenId>('home');
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [authBusy, setAuthBusy] = useState(false);
 
   const [nickname, setNickname] = useState<string>(() => {
     try {
@@ -125,25 +124,53 @@ export default function App() {
     }
   }, [nickname]);
 
-  // Auth Readiness Gate
+  // Silent anonymous session gate (zero login screen)
   useEffect(() => {
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-      if (!nextUser) {
-        setActiveRoomCode(null);
-        setRoomDoc(null);
-        setPlayersByUid({});
-        setSemi1(null);
-        setSemi2(null);
-        setFinalMatch(null);
-        setSemi1Questions([]);
-        setSemi2Questions([]);
-        setFinalQuestions([]);
-        prevStatusRef.current = null;
+      if (!active) return;
+      if (nextUser) {
+        setUser(nextUser);
+        setAuthReady(true);
+        return;
       }
+      setUser(null);
+      setActiveRoomCode(null);
+      setRoomDoc(null);
+      setPlayersByUid({});
+      setSemi1(null);
+      setSemi2(null);
+      setFinalMatch(null);
+      setSemi1Questions([]);
+      setSemi2Questions([]);
+      setFinalQuestions([]);
+      prevStatusRef.current = null;
+
+      void ensureAnonymousSession()
+        .then((anonUser) => {
+          if (!active) return;
+          setUser(anonUser);
+          setAuthReady(true);
+        })
+        .catch((error) => {
+          if (!active) return;
+          setAuthReady(true);
+          const msg =
+            error instanceof Error ? error.message.toLowerCase() : '';
+          if (
+            msg.includes('operation-not-allowed') ||
+            msg.includes('admin-restricted-operation')
+          ) {
+            setActionError(
+              'Ative o provedor Anônimo no painel Authentication do Firebase para liberar as salas sem login.'
+            );
+          }
+        });
     });
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const currentUid = user?.uid ?? null;
@@ -332,11 +359,11 @@ export default function App() {
   const formatUserError = (error: unknown, fallback: string): string => {
     if (error instanceof RoomServiceError) return error.message;
     const msg = error instanceof Error ? error.message.toLowerCase() : '';
-    if (msg.includes('popup-closed-by-user')) {
-      return 'Login cancelado antes de concluir. Tente novamente.';
-    }
-    if (msg.includes('popup-blocked')) {
-      return 'O navegador bloqueou a janela de login. Permita pop-ups e tente novamente.';
+    if (
+      msg.includes('operation-not-allowed') ||
+      msg.includes('admin-restricted-operation')
+    ) {
+      return 'Ative o provedor Anônimo no painel Authentication do Firebase para liberar as salas sem login.';
     }
     if (msg.includes('quota')) {
       return 'Limite diário do banco de dados atingido. Tente novamente mais tarde.';
@@ -344,50 +371,10 @@ export default function App() {
     return fallback;
   };
 
-  const handleSignIn = async () => {
-    setAuthBusy(true);
-    setActionError(null);
-    try {
-      await signInWithGoogle();
-    } catch (error) {
-      setActionError(
-        formatUserError(error, 'Não foi possível entrar com Google agora.')
-      );
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    setActionError(null);
-    try {
-      await signOutUser();
-      setActiveRoomCode(null);
-      setRoomDoc(null);
-      setPlayersByUid({});
-      setSemi1(null);
-      setSemi2(null);
-      setFinalMatch(null);
-      setSemi1Questions([]);
-      setSemi2Questions([]);
-      setFinalQuestions([]);
-      setQuestionDrawerOpen(false);
-      setQuestionDrawerExtra(false);
-      prevStatusRef.current = null;
-      navigate('home');
-    } catch {
-      setActionError('Não foi possível sair da conta agora.');
-    }
-  };
-
   const handleQuickCreate = () => {
     if (currentScreen !== 'home') {
       navigate('home');
       setTimeout(() => nicknameInputRef.current?.focus(), 120);
-      return;
-    }
-    if (!user) {
-      void handleSignIn();
       return;
     }
     if (nickname.trim().length >= 2) {
@@ -402,11 +389,12 @@ export default function App() {
   };
 
   const handleCreateMatch = async (playerNickname: string) => {
-    if (!user) return;
     setActionBusy(true);
     setActionError(null);
     try {
-      const code = await createPrivateRoom(user.uid, playerNickname);
+      const activeUser = user ?? (await ensureAnonymousSession());
+      setUser(activeUser);
+      const code = await createPrivateRoom(activeUser.uid, playerNickname);
       setSemi1(null);
       setSemi2(null);
       setFinalMatch(null);
@@ -428,11 +416,16 @@ export default function App() {
   };
 
   const handleJoinMatch = async (playerNickname: string, code: string) => {
-    if (!user) return;
     setActionBusy(true);
     setActionError(null);
     try {
-      const joinedCode = await joinPrivateRoom(user.uid, playerNickname, code);
+      const activeUser = user ?? (await ensureAnonymousSession());
+      setUser(activeUser);
+      const joinedCode = await joinPrivateRoom(
+        activeUser.uid,
+        playerNickname,
+        code
+      );
       setSemi1(null);
       setSemi2(null);
       setFinalMatch(null);
@@ -919,9 +912,6 @@ export default function App() {
       <main className="flex-1 pb-16 md:pb-0">
         {currentScreen === 'home' && (
           <HomeView
-            user={user}
-            authReady={authReady}
-            authBusy={authBusy}
             actionBusy={actionBusy}
             actionError={actionError}
             activeRoomCode={activeRoomCode}
@@ -929,8 +919,6 @@ export default function App() {
             roomCodeInput={roomCodeInput}
             onNicknameChange={setNickname}
             onRoomCodeChange={setRoomCodeInput}
-            onSignIn={handleSignIn}
-            onSignOut={handleSignOut}
             onCreateMatch={handleCreateMatch}
             onJoinMatch={handleJoinMatch}
             onClearError={() => setActionError(null)}
