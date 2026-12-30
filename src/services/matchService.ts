@@ -14,39 +14,41 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { RoomServiceError } from './roomService';
+import {
+  AUTO_ADVANCE_DELAY_MS,
+  AUTO_QUESTIONS_PER_MATCH,
+  computeSpeechDurationMs,
+  computeSpeechDurationSec,
+  computeTotalQuestionDurationSec,
+  drawQuestionsByPhase,
+  MAX_DURATION_SEC,
+  MIN_DURATION_SEC,
+  normalizeQuestionKey,
+  splitSpeechWords,
+} from './questionDraw';
 import type {
   MatchId,
   MatchQuestionDocument,
   SemifinalMatchDocument,
 } from '../types/tournament';
 
+export {
+  AUTO_ADVANCE_DELAY_MS,
+  AUTO_QUESTIONS_PER_MATCH,
+  computeSpeechDurationMs,
+  computeSpeechDurationSec,
+  MAX_DURATION_SEC,
+  MIN_DURATION_SEC,
+  splitSpeechWords,
+};
+
 export const QUESTION_MAX_LENGTH = 280;
 export const OPTION_MAX_LENGTH = 100;
 export const GUESS_MAX_LENGTH = 100;
+export const BUZZER_ANSWER_SECONDS = 10;
 export const MAX_QUESTIONS_PER_MATCH = 30;
-export const MIN_DURATION_SEC = 5;
-export const MAX_DURATION_SEC = 120;
 
-const WORDS_REVEAL_BASE_MS = 340;
-const SPEECH_MIN_MS = 3000;
 const SPEECH_MAX_MS = 10000;
-
-export function splitSpeechWords(text: string): string[] {
-  return text.trim().split(/\s+/).filter(Boolean);
-}
-
-export function computeSpeechDurationMs(text: string): number {
-  const words = splitSpeechWords(text);
-  if (words.length === 0) return SPEECH_MIN_MS;
-  return Math.min(
-    SPEECH_MAX_MS,
-    Math.max(SPEECH_MIN_MS, words.length * WORDS_REVEAL_BASE_MS + 400)
-  );
-}
-
-export function computeSpeechDurationSec(text: string): number {
-  return Math.ceil(computeSpeechDurationMs(text) / 1000);
-}
 
 export function normalizeGuessText(raw: string): string {
   return raw
@@ -300,6 +302,8 @@ export async function addMatchQuestion(
         p2Mode: 'options',
         p1GuessText: '',
         p2GuessText: '',
+        buzzedByUid: null,
+        buzzedWordCount: 0,
         winnerUid: null,
         updatedAt: serverTimestamp(),
       });
@@ -388,6 +392,8 @@ export async function batchAddMatchQuestions(
         p2Mode: 'options',
         p1GuessText: '',
         p2GuessText: '',
+        buzzedByUid: null,
+        buzzedWordCount: 0,
         winnerUid: null,
         updatedAt: serverTimestamp(),
       });
@@ -534,6 +540,8 @@ export async function launchMatchQuestion(
       p2Mode: 'options',
       p1GuessText: '',
       p2GuessText: '',
+      buzzedByUid: null,
+      buzzedWordCount: 0,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -572,9 +580,11 @@ export async function enterPlayerGuessMode(
   code: string,
   matchId: MatchId,
   playerNumber: 1 | 2,
-  questionIndex: number
+  questionIndex: number,
+  stoppedWordCount: number
 ): Promise<void> {
   const path = `rooms/${code}/matches/${matchId}`;
+  const clampedWordCount = Math.max(1, Math.min(200, Math.round(stoppedWordCount) || 1));
   try {
     await runTransaction(db, async (tx) => {
       const matchRef = doc(db, 'rooms', code, 'matches', matchId);
@@ -582,24 +592,45 @@ export async function enterPlayerGuessMode(
       if (!snap.exists()) return;
       const data = snap.data() as SemifinalMatchDocument;
       if (data.status !== 'active' || data.questionPhase !== 'answering') {
-        throw new RoomServiceError('Esta pergunta não está mais aceitando chutes.');
+        throw new RoomServiceError('Esta pergunta não está mais aceitando respostas.');
       }
+
+      const myUid = playerNumber === 1 ? data.player1Uid : data.player2Uid;
+      if (!myUid) {
+        throw new RoomServiceError('Jogador não encontrado nesta partida.');
+      }
+
+      if (data.buzzedByUid) {
+        if (data.buzzedByUid === myUid) return;
+        throw new RoomServiceError(
+          'O adversário apertou Adivinhar primeiro! A vez de responder é dele.'
+        );
+      }
+
+      const endsAt = Timestamp.fromMillis(Date.now() + BUZZER_ANSWER_SECONDS * 1000);
+
       if (playerNumber === 1) {
         if (data.p1AnsweredIndex === questionIndex) {
           throw new RoomServiceError('Você já respondeu a esta pergunta.');
         }
-        if (data.p1Mode === 'guess') return;
         tx.update(matchRef, {
+          buzzedByUid: myUid,
+          buzzedWordCount: clampedWordCount,
           p1Mode: 'guess',
+          questionDurationSec: BUZZER_ANSWER_SECONDS,
+          questionEndsAt: endsAt,
           updatedAt: serverTimestamp(),
         });
       } else {
         if (data.p2AnsweredIndex === questionIndex) {
           throw new RoomServiceError('Você já respondeu a esta pergunta.');
         }
-        if (data.p2Mode === 'guess') return;
         tx.update(matchRef, {
+          buzzedByUid: myUid,
+          buzzedWordCount: clampedWordCount,
           p2Mode: 'guess',
+          questionDurationSec: BUZZER_ANSWER_SECONDS,
+          questionEndsAt: endsAt,
           updatedAt: serverTimestamp(),
         });
       }
@@ -619,7 +650,7 @@ export async function submitPlayerGuess(
 ): Promise<void> {
   const guessText = rawGuess.trim().replace(/\s+/g, ' ').slice(0, GUESS_MAX_LENGTH);
   if (!guessText) {
-    throw new RoomServiceError('Digite sua resposta antes de enviar o chute.');
+    throw new RoomServiceError('Digite sua resposta antes de enviar.');
   }
 
   const path = `rooms/${code}/matches/${matchId}`;
@@ -632,6 +663,14 @@ export async function submitPlayerGuess(
       if (data.status !== 'active' || data.questionPhase !== 'answering') {
         throw new RoomServiceError('Esta pergunta não está mais aceitando respostas.');
       }
+
+      const myUid = playerNumber === 1 ? data.player1Uid : data.player2Uid;
+      if (data.buzzedByUid && data.buzzedByUid !== myUid) {
+        throw new RoomServiceError(
+          'Somente quem apertou Adivinhar primeiro pode responder a esta pergunta.'
+        );
+      }
+
       if (playerNumber === 1) {
         if (data.p1AnsweredIndex === questionIndex) {
           throw new RoomServiceError('Você já respondeu a esta pergunta.');
@@ -679,16 +718,26 @@ export async function submitPlayerAnswer(
       if (data.status !== 'active' || data.questionPhase !== 'answering') {
         throw new RoomServiceError('Esta pergunta não está mais aceitando respostas.');
       }
+      if (data.buzzedByUid) {
+        throw new RoomServiceError(
+          'O adversário já respondeu primeiro! Somente a primeira resposta vale.'
+        );
+      }
+      const myUid = playerNumber === 1 ? data.player1Uid : data.player2Uid;
+      if (!myUid) {
+        throw new RoomServiceError('Jogador não encontrado nesta partida.');
+      }
       if (playerNumber === 1) {
         if (data.p1Mode === 'guess') {
           throw new RoomServiceError(
-            'Você clicou em Chutar e deve responder escrevendo, sem alternativas.'
+            'Você clicou em Adivinhar e deve responder escrevendo, sem alternativas.'
           );
         }
         if (data.p1AnsweredIndex === questionIndex) {
           throw new RoomServiceError('Você já respondeu a esta pergunta.');
         }
         tx.update(matchRef, {
+          buzzedByUid: myUid,
           p1AnsweredIndex: questionIndex,
           p1Choice: choice,
           updatedAt: serverTimestamp(),
@@ -696,13 +745,14 @@ export async function submitPlayerAnswer(
       } else {
         if (data.p2Mode === 'guess') {
           throw new RoomServiceError(
-            'Você clicou em Chutar e deve responder escrevendo, sem alternativas.'
+            'Você clicou em Adivinhar e deve responder escrevendo, sem alternativas.'
           );
         }
         if (data.p2AnsweredIndex === questionIndex) {
           throw new RoomServiceError('Você já respondeu a esta pergunta.');
         }
         tx.update(matchRef, {
+          buzzedByUid: myUid,
           p2AnsweredIndex: questionIndex,
           p2Choice: choice,
           updatedAt: serverTimestamp(),
@@ -736,28 +786,45 @@ export async function revealAndScoreQuestion(
       let nextScore2 = match.score2;
 
       if (correctIndex !== null) {
-        const p1DidAnswer = match.p1AnsweredIndex === match.currentQuestionIndex;
-        const p1IsGuess = match.p1Mode === 'guess' && Boolean(match.p1GuessText?.trim());
-        if (
-          p1DidAnswer &&
-          (p1IsGuess
-            ? Boolean(correctOptionText) &&
-              doesGuessMatchAnswer(match.p1GuessText ?? '', correctOptionText ?? '')
-            : match.p1Choice === correctIndex)
-        ) {
-          nextScore1 = Math.min(999, nextScore1 + 1);
-        }
+        const firstIsP1 =
+          Boolean(match.buzzedByUid) && match.buzzedByUid === match.player1Uid;
+        const firstIsP2 =
+          Boolean(match.buzzedByUid) && match.buzzedByUid === match.player2Uid;
 
-        const p2DidAnswer = match.p2AnsweredIndex === match.currentQuestionIndex;
-        const p2IsGuess = match.p2Mode === 'guess' && Boolean(match.p2GuessText?.trim());
-        if (
-          p2DidAnswer &&
-          (p2IsGuess
-            ? Boolean(correctOptionText) &&
-              doesGuessMatchAnswer(match.p2GuessText ?? '', correctOptionText ?? '')
-            : match.p2Choice === correctIndex)
-        ) {
-          nextScore2 = Math.min(999, nextScore2 + 1);
+        if (firstIsP1 || firstIsP2) {
+          // Regra Domingo Legal / Passa ou Repassa (vale tanto para Adivinhar quanto para A–E):
+          // Apenas quem responde primeiro pode pontuar; se errar ou estourar o tempo, o adversário ganha +1 ponto!
+          if (firstIsP1) {
+            const p1DidAnswer = match.p1AnsweredIndex === match.currentQuestionIndex;
+            const p1IsGuess = match.p1Mode === 'guess';
+            const p1Correct =
+              p1DidAnswer &&
+              (p1IsGuess
+                ? Boolean(match.p1GuessText?.trim()) &&
+                  Boolean(correctOptionText) &&
+                  doesGuessMatchAnswer(match.p1GuessText ?? '', correctOptionText ?? '')
+                : match.p1Choice === correctIndex);
+            if (p1Correct) {
+              nextScore1 = Math.min(999, nextScore1 + 1);
+            } else {
+              nextScore2 = Math.min(999, nextScore2 + 1);
+            }
+          } else {
+            const p2DidAnswer = match.p2AnsweredIndex === match.currentQuestionIndex;
+            const p2IsGuess = match.p2Mode === 'guess';
+            const p2Correct =
+              p2DidAnswer &&
+              (p2IsGuess
+                ? Boolean(match.p2GuessText?.trim()) &&
+                  Boolean(correctOptionText) &&
+                  doesGuessMatchAnswer(match.p2GuessText ?? '', correctOptionText ?? '')
+                : match.p2Choice === correctIndex);
+            if (p2Correct) {
+              nextScore2 = Math.min(999, nextScore2 + 1);
+            } else {
+              nextScore1 = Math.min(999, nextScore1 + 1);
+            }
+          }
         }
       }
 
@@ -779,16 +846,24 @@ export async function advanceMatchQuestion(
   code: string,
   matchId: MatchId,
   nextIndex: number,
-  durationSec: number
+  durationSec: number,
+  questionText = ''
 ): Promise<void> {
   const path = `rooms/${code}/matches/${matchId}`;
+  const totalDuration = questionText
+    ? computeTotalQuestionDurationSec(durationSec, questionText)
+    : Math.min(MAX_DURATION_SEC, Math.max(MIN_DURATION_SEC, Math.round(durationSec) || 20));
+  const now = Date.now();
+  const startedAt = questionText ? Timestamp.fromMillis(now) : null;
+  const endsAt = questionText ? Timestamp.fromMillis(now + totalDuration * 1000) : null;
+
   try {
     await updateDoc(doc(db, 'rooms', code, 'matches', matchId), {
       currentQuestionIndex: nextIndex,
-      questionPhase: 'waiting',
-      questionDurationSec: durationSec,
-      questionEndsAt: null,
-      questionStartedAt: null,
+      questionPhase: questionText ? 'answering' : 'waiting',
+      questionDurationSec: totalDuration,
+      questionEndsAt: endsAt,
+      questionStartedAt: startedAt,
       p1AnsweredIndex: -1,
       p2AnsweredIndex: -1,
       p1Choice: -1,
@@ -797,10 +872,95 @@ export async function advanceMatchQuestion(
       p2Mode: 'options',
       p1GuessText: '',
       p2GuessText: '',
+      buzzedByUid: null,
+      buzzedWordCount: 0,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function drawAndLaunchExtraQuestion(
+  code: string,
+  matchId: MatchId,
+  existingQuestions: MatchQuestionDocument[],
+  otherExcludeTexts: string[] = []
+): Promise<void> {
+  if (existingQuestions.length >= MAX_QUESTIONS_PER_MATCH) {
+    throw new RoomServiceError(
+      `Limite de ${MAX_QUESTIONS_PER_MATCH} perguntas atingido neste confronto.`
+    );
+  }
+
+  const excludeTexts = new Set<string>();
+  existingQuestions.forEach((q) => excludeTexts.add(normalizeQuestionKey(q.text)));
+  otherExcludeTexts.forEach((t) => excludeTexts.add(normalizeQuestionKey(t)));
+
+  const phase = matchId === 'final' ? 'dificil' : 'semifinal';
+  const [drawn] = drawQuestionsByPhase(phase, 1, excludeTexts, true);
+  if (!drawn) {
+    throw new RoomServiceError('Não há mais perguntas disponíveis para o desempate.');
+  }
+
+  const nextIndex = existingQuestions.length;
+  const qId = `extra_${matchId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const matchRef = doc(db, 'rooms', code, 'matches', matchId);
+  const questionRef = doc(
+    db,
+    'rooms',
+    code,
+    'matches',
+    matchId,
+    'questions',
+    qId
+  );
+
+  const now = Date.now();
+  const totalDuration = computeTotalQuestionDurationSec(
+    drawn.durationSec,
+    drawn.text
+  );
+  const startedAt = Timestamp.fromMillis(now);
+  const endsAt = Timestamp.fromMillis(now + totalDuration * 1000);
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(questionRef, {
+      index: Math.min(29, nextIndex),
+      text: drawn.text,
+      options: drawn.options,
+      correctIndex: drawn.correctIndex,
+      durationSec: drawn.durationSec,
+      isExtra: true,
+      createdAt: serverTimestamp(),
+    });
+    batch.update(matchRef, {
+      currentQuestionIndex: Math.min(29, nextIndex),
+      questionCount: existingQuestions.length + 1,
+      questionPhase: 'answering',
+      questionDurationSec: totalDuration,
+      questionStartedAt: startedAt,
+      questionEndsAt: endsAt,
+      p1AnsweredIndex: -1,
+      p2AnsweredIndex: -1,
+      p1Choice: -1,
+      p2Choice: -1,
+      p1Mode: 'options',
+      p2Mode: 'options',
+      p1GuessText: '',
+      p2GuessText: '',
+      buzzedByUid: null,
+      buzzedWordCount: 0,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `rooms/${code}/matches/${matchId}`
+    );
   }
 }
 

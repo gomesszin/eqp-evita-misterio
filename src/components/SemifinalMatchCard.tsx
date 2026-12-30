@@ -16,15 +16,17 @@ import {
   SkipForward,
 } from 'lucide-react';
 import {
+  AUTO_ADVANCE_DELAY_MS,
   computeSpeechDurationMs,
   doesGuessMatchAnswer,
   GUESS_MAX_LENGTH,
   splitSpeechWords,
 } from '../services/matchService';
-import type {
-  MatchId,
-  MatchQuestionDocument,
-  SemifinalMatchDocument,
+import {
+  ASSETS,
+  type MatchId,
+  type MatchQuestionDocument,
+  type SemifinalMatchDocument,
 } from '../types/tournament';
 
 interface SemifinalMatchCardProps {
@@ -56,8 +58,10 @@ interface SemifinalMatchCardProps {
   onNextQuestion: (
     matchId: MatchId,
     nextIndex: number,
-    durationSec: number
+    durationSec: number,
+    questionText?: string
   ) => Promise<void>;
+  onAutoExtraQuestion: (matchId: MatchId) => Promise<void>;
   onSubmitAnswer: (
     matchId: MatchId,
     playerNumber: 1 | 2,
@@ -67,7 +71,8 @@ interface SemifinalMatchCardProps {
   onEnterGuessMode: (
     matchId: MatchId,
     playerNumber: 1 | 2,
-    questionIndex: number
+    questionIndex: number,
+    stoppedWordCount: number
   ) => Promise<void>;
   onSubmitGuess: (
     matchId: MatchId,
@@ -108,6 +113,7 @@ export function SemifinalMatchCard({
   onSkipSpeechReveal,
   onRevealQuestion,
   onNextQuestion,
+  onAutoExtraQuestion,
   onSubmitAnswer,
   onEnterGuessMode,
   onSubmitGuess,
@@ -117,10 +123,19 @@ export function SemifinalMatchCard({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [guessDraft, setGuessDraft] = useState<string>('');
   const [confirmingWinner, setConfirmingWinner] = useState(false);
+  const [autoAdvanceSec, setAutoAdvanceSec] = useState<number>(0);
+  const [headerImgFailed, setHeaderImgFailed] = useState(false);
   const autoRevealFiredKeyRef = useRef<string | null>(null);
+  const autoAdvanceFiredKeyRef = useRef<string | null>(null);
   const guessInputRef = useRef<HTMLInputElement | null>(null);
 
   const isFinal = matchId === 'final';
+  const isSemi2 = matchId === 'semi2';
+  const headerPhotoSrc = isFinal
+    ? ASSETS.championCelebration
+    : isSemi2
+      ? ASSETS.heroPlayers
+      : ASSETS.goalkeeperSave;
   const endsAtMs =
     match?.questionEndsAt && typeof match.questionEndsAt.toMillis === 'function'
       ? match.questionEndsAt.toMillis()
@@ -163,6 +178,39 @@ export function SemifinalMatchCard({
   const p2GuessText = match?.p2GuessText ?? '';
   const bothAnswered = p1Answered && p2Answered;
 
+  const buzzedByUid = match?.buzzedByUid ?? null;
+  const buzzedPlayerNumber: 1 | 2 | null =
+    buzzedByUid && buzzedByUid === player1Uid
+      ? 1
+      : buzzedByUid && buzzedByUid === player2Uid
+        ? 2
+        : null;
+  const buzzedPlayerName =
+    buzzedPlayerNumber === 1
+      ? player1Name
+      : buzzedPlayerNumber === 2
+        ? player2Name
+        : '';
+  const buzzedPlayerMode =
+    buzzedPlayerNumber === 1
+      ? p1Mode
+      : buzzedPlayerNumber === 2
+        ? p2Mode
+        : null;
+  const hasBuzzerInRound = Boolean(buzzedByUid);
+  const isGuessBuzzerLocked =
+    phase === 'answering' && hasBuzzerInRound && buzzedPlayerMode === 'guess';
+  const isOptionLocked =
+    phase === 'answering' && hasBuzzerInRound && buzzedPlayerMode !== 'guess';
+  const isBuzzerLocked = isGuessBuzzerLocked;
+  const iBuzzed = isGuessBuzzerLocked && buzzedPlayerNumber === myPlayerNumber;
+  const buzzerPlayerAnswered =
+    buzzedPlayerNumber === 1
+      ? p1Answered
+      : buzzedPlayerNumber === 2
+        ? p2Answered
+        : false;
+
   const myAnswered =
     myPlayerNumber === 1
       ? p1Answered
@@ -197,12 +245,12 @@ export function SemifinalMatchCard({
     setGuessDraft('');
   }, [matchId, currentIndex, phase]);
 
-  // Foca automaticamente no campo de texto quando o jogador trava o modo Chutar
+  // Foca automaticamente no campo de texto quando o jogador trava o botão Adivinhar
   useEffect(() => {
-    if (phase === 'answering' && myMode === 'guess' && !myAnswered) {
+    if (phase === 'answering' && (iBuzzed || myMode === 'guess') && !myAnswered) {
       window.setTimeout(() => guessInputRef.current?.focus(), 60);
     }
-  }, [phase, myMode, myAnswered]);
+  }, [phase, iBuzzed, myMode, myAnswered]);
 
   // Relógio sincronizado (fala progressiva + cronômetro regressivo)
   useEffect(() => {
@@ -229,12 +277,13 @@ export function SemifinalMatchCard({
       : speechDurationMs;
   const isSpeaking =
     phase === 'answering' &&
+    !isBuzzerLocked &&
     Boolean(activeQuestion) &&
     startedAtMs !== null &&
     speechDurationMs > 0 &&
     elapsedSpeechMs < speechDurationMs;
 
-  const visibleWordCount = !isSpeaking
+  const liveWordCount = !isSpeaking
     ? speechWords.length
     : Math.max(
         1,
@@ -243,6 +292,20 @@ export function SemifinalMatchCard({
           Math.floor((elapsedSpeechMs / speechDurationMs) * speechWords.length) + 1
         )
       );
+  const frozenWordCount =
+    isBuzzerLocked && speechWords.length > 0
+      ? Math.max(
+          1,
+          Math.min(
+            speechWords.length,
+            match?.buzzedWordCount && match.buzzedWordCount > 0
+              ? match.buzzedWordCount
+              : liveWordCount
+          )
+        )
+      : liveWordCount;
+  const isCutShort = isBuzzerLocked && frozenWordCount < speechWords.length;
+  const visibleWordCount = isBuzzerLocked ? frozenWordCount : liveWordCount;
   const revealedSpeechText = speechWords.slice(0, visibleWordCount).join(' ');
   const speechPct =
     speechDurationMs > 0
@@ -265,16 +328,16 @@ export function SemifinalMatchCard({
       ? activeQuestion.options[activeQuestion.correctIndex]
       : undefined;
 
-  // Automatically reveal correct answer & award 1 point when everyone answered OR timer expired
+  // Automatically reveal correct answer & award 1 point when buzzer player answers, everyone answered, OR timer expired
   useEffect(() => {
     if (!isHost || !match || !activeQuestion) return;
     if (match.status !== 'active' || phase !== 'answering') return;
 
-    const triggerKey = `${matchId}-${currentIndex}-${endsAtMs ?? 'noend'}`;
-    if (
-      (bothAnswered || timerExpired) &&
-      autoRevealFiredKeyRef.current !== triggerKey
-    ) {
+    const triggerKey = `${matchId}-${currentIndex}-${endsAtMs ?? 'noend'}-${buzzedByUid ?? 'nobuzz'}`;
+    const shouldReveal = hasBuzzerInRound
+      ? buzzerPlayerAnswered || timerExpired
+      : bothAnswered || timerExpired;
+    if (shouldReveal && autoRevealFiredKeyRef.current !== triggerKey) {
       autoRevealFiredKeyRef.current = triggerKey;
       void onRevealQuestion(
         matchId,
@@ -295,6 +358,9 @@ export function SemifinalMatchCard({
     phase,
     currentIndex,
     endsAtMs,
+    buzzedByUid,
+    hasBuzzerInRound,
+    buzzerPlayerAnswered,
     bothAnswered,
     timerExpired,
     onRevealQuestion,
@@ -309,6 +375,7 @@ export function SemifinalMatchCard({
     Boolean(match) &&
     match?.status === 'active' &&
     phase === 'answering' &&
+    !hasBuzzerInRound &&
     !isSpeaking &&
     !timerExpired &&
     myPlayerNumber !== null &&
@@ -316,10 +383,11 @@ export function SemifinalMatchCard({
     !myAnswered &&
     !busy;
 
-  const canClickChutar =
+  const canClickAdivinhar =
     Boolean(match) &&
     match?.status === 'active' &&
     phase === 'answering' &&
+    !hasBuzzerInRound &&
     isSpeaking &&
     !timerExpired &&
     myPlayerNumber !== null &&
@@ -333,7 +401,8 @@ export function SemifinalMatchCard({
     phase === 'answering' &&
     !timerExpired &&
     myPlayerNumber !== null &&
-    myMode === 'guess' &&
+    (iBuzzed || myMode === 'guess') &&
+    (!isBuzzerLocked || iBuzzed) &&
     !myAnswered &&
     !busy;
 
@@ -346,18 +415,35 @@ export function SemifinalMatchCard({
 
   const p1IsGuess = p1Answered && p1Mode === 'guess' && Boolean(p1GuessText);
   const p2IsGuess = p2Answered && p2Mode === 'guess' && Boolean(p2GuessText);
-  const p1Scored =
+  const p1DirectCorrect =
     Boolean(activeQuestion) &&
     p1Answered &&
     (p1IsGuess
       ? doesGuessMatchAnswer(p1GuessText, correctOptionText ?? '')
       : match?.p1Choice === activeQuestion?.correctIndex);
-  const p2Scored =
+  const p2DirectCorrect =
     Boolean(activeQuestion) &&
     p2Answered &&
     (p2IsGuess
       ? doesGuessMatchAnswer(p2GuessText, correctOptionText ?? '')
       : match?.p2Choice === activeQuestion?.correctIndex);
+
+  // Regra Domingo Legal: quando alguém aperta Adivinhar e erra (ou o tempo acaba), o adversário ganha +1 ponto
+  const p1GotOpponentPenaltyPoint =
+    hasBuzzerInRound && buzzedPlayerNumber === 2 && !p2DirectCorrect;
+  const p2GotOpponentPenaltyPoint =
+    hasBuzzerInRound && buzzedPlayerNumber === 1 && !p1DirectCorrect;
+
+  const p1Scored = hasBuzzerInRound
+    ? buzzedPlayerNumber === 1
+      ? p1DirectCorrect
+      : p1GotOpponentPenaltyPoint
+    : p1DirectCorrect;
+  const p2Scored = hasBuzzerInRound
+    ? buzzedPlayerNumber === 2
+      ? p2DirectCorrect
+      : p2GotOpponentPenaltyPoint
+    : p2DirectCorrect;
   const anyoneUsedGuess = p1IsGuess || p2IsGuess;
 
   const winnerName =
@@ -381,35 +467,139 @@ export function SemifinalMatchCard({
   const finalLeaderName =
     score1 > score2 ? player1Name : score2 > score1 ? player2Name : null;
 
+  const matchStatus = match?.status ?? null;
+
+  // Avanço automático pela máquina após 4s da revelação (próxima pergunta, desempate extra ou encerramento)
+  useEffect(() => {
+    if (isFinished || matchStatus !== 'active' || phase !== 'revealed') {
+      setAutoAdvanceSec(0);
+      return;
+    }
+    if (questions.length === 0) {
+      setAutoAdvanceSec(0);
+      return;
+    }
+
+    const totalSec = Math.ceil(AUTO_ADVANCE_DELAY_MS / 1000);
+    const startAt = Date.now();
+    setAutoAdvanceSec(totalSec);
+
+    const tickInterval = window.setInterval(() => {
+      const left = Math.max(
+        0,
+        Math.ceil((startAt + AUTO_ADVANCE_DELAY_MS - Date.now()) / 1000)
+      );
+      setAutoAdvanceSec(left);
+    }, 250);
+
+    const advanceKey = `${matchId}-${currentIndex}-${questions.length}-${score1}-${score2}`;
+    let fireTimer: number | null = null;
+
+    if (isHost && autoAdvanceFiredKeyRef.current !== advanceKey) {
+      fireTimer = window.setTimeout(() => {
+        if (autoAdvanceFiredKeyRef.current === advanceKey) return;
+        autoAdvanceFiredKeyRef.current = advanceKey;
+
+        if (currentIndex + 1 < questions.length) {
+          const nextQ = questions[currentIndex + 1];
+          if (nextQ) {
+            void onNextQuestion(
+              matchId,
+              currentIndex + 1,
+              nextQ.durationSec,
+              nextQ.text
+            );
+          }
+        } else if (score1 !== score2) {
+          const wUid = score1 > score2 ? player1Uid : player2Uid;
+          if (wUid) {
+            void onFinishMatch(matchId, wUid);
+          }
+        } else {
+          void onAutoExtraQuestion(matchId);
+        }
+      }, AUTO_ADVANCE_DELAY_MS);
+    }
+
+    return () => {
+      window.clearInterval(tickInterval);
+      if (fireTimer !== null) window.clearTimeout(fireTimer);
+    };
+  }, [
+    isHost,
+    isFinished,
+    matchStatus,
+    matchId,
+    phase,
+    currentIndex,
+    questions,
+    score1,
+    score2,
+    player1Uid,
+    player2Uid,
+    onNextQuestion,
+    onFinishMatch,
+    onAutoExtraQuestion,
+  ]);
+
   return (
     <article
-      className={`flex h-full flex-col overflow-hidden rounded-2xl border bg-[#111814] transition-colors ${
+      className={`flex h-full flex-col overflow-hidden rounded-2xl border bg-[#0F172A] transition-colors ${
         isFinal
-          ? 'border-[#FACC15]/50'
+          ? 'border-[#F59E0B]/55'
           : isFinished
-            ? 'border-[#FACC15]/45'
+            ? 'border-[#F59E0B]/45'
             : myPlayerNumber !== null
-              ? 'border-[#22C55E]/50'
-              : 'border-white/15'
+              ? isSemi2
+                ? 'border-[#F43F5E]/60'
+                : 'border-[#38BDF8]/60'
+              : isSemi2
+                ? 'border-[#F43F5E]/30'
+                : 'border-[#38BDF8]/25'
       }`}
     >
-      {/* Cabeçalho + Placar Independente */}
+      {/* Cabeçalho + Placar Independente com Foto Dinâmica */}
       <div
-        className={`border-b border-white/10 px-5 py-4 ${
-          isFinal ? 'bg-[#191910]' : 'bg-[#151F19]'
+        className={`relative overflow-hidden border-b border-white/10 px-5 py-4 ${
+          isFinal ? 'bg-[#1B1914]' : isSemi2 ? 'bg-[#1C1224]' : 'bg-[#131E35]'
         }`}
       >
+        {!headerImgFailed && (
+          <img
+            src={headerPhotoSrc}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setHeaderImgFailed(true)}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-28"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${
+            isFinal
+              ? 'from-[#1B1914]/82 via-[#070B14]/75 to-[#0F172A]/95'
+              : isSemi2
+                ? 'from-[#1C1224]/82 via-[#070B14]/75 to-[#0F172A]/95'
+                : 'from-[#0F1F3E]/82 via-[#070B14]/75 to-[#0F172A]/95'
+          }`}
+        />
+        <div className="relative z-10">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <span
               className={`font-semibold ${
-                isFinal ? 'text-[#FACC15]' : 'text-[#22C55E]'
+                isFinal
+                  ? 'text-[#F59E0B]'
+                  : isSemi2
+                    ? 'text-[#F43F5E]'
+                    : 'text-[#38BDF8]'
               }`}
             >
               {label}
             </span>
-            <span aria-hidden="true" className="text-[#5C6961]">·</span>
-            <span className="text-[#9AA8A0]">
+            <span aria-hidden="true" className="text-[#64748B]">·</span>
+            <span className="text-[#94A3B8]">
               {isFinished
                 ? 'Finalizada'
                 : phase === 'answering'
@@ -422,11 +612,11 @@ export function SemifinalMatchCard({
 
           <div className="flex items-center gap-2">
             {activeQuestion?.isExtra && (
-              <span className="rounded bg-[#FACC15]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FACC15]">
+              <span className="rounded bg-[#F59E0B]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F59E0B]">
                 EXTRA
               </span>
             )}
-            <span className="font-mono text-[#C3CDC7] tabular-nums">
+            <span className="font-mono text-[#CBD5E1] tabular-nums">
               {questions.length > 0
                 ? `Pergunta ${Math.min(currentIndex + 1, questions.length)}/${questions.length}`
                 : '0 perguntas'}
@@ -437,26 +627,31 @@ export function SemifinalMatchCard({
         {/* Placar */}
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="min-w-0">
-            <p className="truncate font-display text-2xl font-bold text-[#F4F6F4] sm:text-3xl">
+            <p className="truncate font-display text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
               {player1Name}
             </p>
             <div className="mt-1 flex items-center gap-2 text-xs">
               {p1Answered && !isFinished ? (
-                <span className="flex items-center gap-1 text-[#22C55E]">
+                <span className="flex items-center gap-1 text-[#38BDF8]">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {p1Mode === 'guess' ? 'Chutou!' : 'Respondeu'}
+                  {p1Mode === 'guess' ? 'Adivinhou!' : 'Respondeu'}
                 </span>
-              ) : !isFinished && phase === 'answering' && p1Mode === 'guess' ? (
-                <span className="flex items-center gap-1 font-semibold text-[#FACC15]">
+              ) : !isFinished && isBuzzerLocked && buzzedPlayerNumber === 1 ? (
+                <span className="flex items-center gap-1 font-semibold text-[#F59E0B]">
                   <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                  Chutando...
+                  Responde agora!
+                </span>
+              ) : !isFinished && isBuzzerLocked && buzzedPlayerNumber === 2 ? (
+                <span className="flex items-center gap-1 text-[#94A3B8]">
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Bloqueado
                 </span>
               ) : !isFinished && phase === 'answering' ? (
-                <span className="text-[#FACC15]">
+                <span className="text-[#F59E0B]">
                   {isSpeaking ? 'Ouvindo...' : 'Pensando...'}
                 </span>
               ) : (
-                <span className="text-[#9AA8A0]">
+                <span className="text-[#94A3B8]">
                   {myPlayerNumber === 1 ? 'Você' : 'Jogador'}
                 </span>
               )}
@@ -464,14 +659,14 @@ export function SemifinalMatchCard({
           </div>
 
           <div className="flex flex-col items-center gap-1.5">
-            <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-[#090D0B] px-4 py-1.5 font-mono text-2xl font-bold tabular-nums text-[#F4F6F4] sm:text-3xl">
+            <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-[#070B14] px-4 py-1.5 font-mono text-2xl font-bold tabular-nums text-[#F8FAFC] sm:text-3xl">
               <span>{match?.score1 ?? 0}</span>
-              <span className="text-sm text-[#9AA8A0]">×</span>
+              <span className="text-sm text-[#94A3B8]">×</span>
               <span>{match?.score2 ?? 0}</span>
             </div>
 
             {isHost && !isFinished && match && (
-              <div className="flex items-center gap-3 text-[11px] text-[#9AA8A0]">
+              <div className="flex items-center gap-3 text-[11px] text-[#94A3B8]">
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -487,7 +682,7 @@ export function SemifinalMatchCard({
                     disabled={busy}
                     onClick={() => onAdjustScore(matchId, 1, match.score1, 1)}
                     aria-label={`Somar ponto para ${player1Name}`}
-                    className="flex h-6 w-6 items-center justify-center rounded border border-white/15 hover:border-[#22C55E] hover:text-[#22C55E] disabled:opacity-30 cursor-pointer"
+                    className="flex h-6 w-6 items-center justify-center rounded border border-white/15 hover:border-[#38BDF8] hover:text-[#38BDF8] disabled:opacity-30 cursor-pointer"
                   >
                     <Plus className="h-3 w-3" aria-hidden="true" />
                   </button>
@@ -507,7 +702,7 @@ export function SemifinalMatchCard({
                     disabled={busy}
                     onClick={() => onAdjustScore(matchId, 2, match.score2, 1)}
                     aria-label={`Somar ponto para ${player2Name}`}
-                    className="flex h-6 w-6 items-center justify-center rounded border border-white/15 hover:border-[#22C55E] hover:text-[#22C55E] disabled:opacity-30 cursor-pointer"
+                    className="flex h-6 w-6 items-center justify-center rounded border border-white/15 hover:border-[#38BDF8] hover:text-[#38BDF8] disabled:opacity-30 cursor-pointer"
                   >
                     <Plus className="h-3 w-3" aria-hidden="true" />
                   </button>
@@ -517,26 +712,31 @@ export function SemifinalMatchCard({
           </div>
 
           <div className="min-w-0 text-right">
-            <p className="truncate font-display text-2xl font-bold text-[#F4F6F4] sm:text-3xl">
+            <p className="truncate font-display text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
               {player2Name}
             </p>
             <div className="mt-1 flex items-center justify-end gap-2 text-xs">
               {p2Answered && !isFinished ? (
-                <span className="flex items-center gap-1 text-[#22C55E]">
+                <span className="flex items-center gap-1 text-[#38BDF8]">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {p2Mode === 'guess' ? 'Chutou!' : 'Respondeu'}
+                  {p2Mode === 'guess' ? 'Adivinhou!' : 'Respondeu'}
                 </span>
-              ) : !isFinished && phase === 'answering' && p2Mode === 'guess' ? (
-                <span className="flex items-center gap-1 font-semibold text-[#FACC15]">
+              ) : !isFinished && isBuzzerLocked && buzzedPlayerNumber === 2 ? (
+                <span className="flex items-center gap-1 font-semibold text-[#F59E0B]">
                   <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                  Chutando...
+                  Responde agora!
+                </span>
+              ) : !isFinished && isBuzzerLocked && buzzedPlayerNumber === 1 ? (
+                <span className="flex items-center gap-1 text-[#94A3B8]">
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Bloqueado
                 </span>
               ) : !isFinished && phase === 'answering' ? (
-                <span className="text-[#FACC15]">
+                <span className="text-[#F59E0B]">
                   {isSpeaking ? 'Ouvindo...' : 'Pensando...'}
                 </span>
               ) : (
-                <span className="text-[#9AA8A0]">
+                <span className="text-[#94A3B8]">
                   {myPlayerNumber === 2 ? 'Você' : 'Jogador'}
                 </span>
               )}
@@ -548,18 +748,18 @@ export function SemifinalMatchCard({
         {!isFinished && (
           <div className="mt-4">
             <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="flex items-center gap-1.5 text-[#C3CDC7]">
+              <span className="flex items-center gap-1.5 text-[#CBD5E1]">
                 {isSpeaking ? (
                   <Volume2
-                    className="h-3.5 w-3.5 animate-pulse text-[#22C55E]"
+                    className="h-3.5 w-3.5 animate-pulse text-[#38BDF8]"
                     aria-hidden="true"
                   />
                 ) : (
                   <Clock
                     className={`h-3.5 w-3.5 ${
                       timerExpired || (phase === 'answering' && remainingSec <= 5)
-                        ? 'text-[#FACC15]'
-                        : 'text-[#22C55E]'
+                        ? 'text-[#F59E0B]'
+                        : 'text-[#38BDF8]'
                     }`}
                     aria-hidden="true"
                   />
@@ -568,24 +768,28 @@ export function SemifinalMatchCard({
                   {phase === 'answering'
                     ? timerExpired
                       ? 'Tempo esgotado — revelando...'
-                      : isSpeaking
-                        ? 'Lendo pergunta em voz alta...'
-                        : 'Cronômetro sincronizado'
+                      : isBuzzerLocked
+                        ? `Vez exclusiva de ${buzzedPlayerName}`
+                        : isSpeaking
+                          ? 'Lendo pergunta em voz alta...'
+                          : 'Cronômetro sincronizado'
                     : 'Cronômetro pronto'}
                 </span>
               </span>
-              <span className="font-mono font-bold tabular-nums text-[#FACC15]">
+              <span className="font-mono font-bold tabular-nums text-[#F59E0B]">
                 {phase === 'answering' ? `${remainingSec}s` : `${answerDurationBase}s`}
               </span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#090D0B]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#070B14]">
               <div
                 className={`h-full transition-all duration-100 ${
-                  isSpeaking
-                    ? 'bg-[#22C55E]'
-                    : remainingSec <= 5
-                      ? 'bg-[#FACC15]'
-                      : 'bg-[#22C55E]'
+                  isBuzzerLocked
+                    ? 'bg-[#F59E0B]'
+                    : isSpeaking
+                      ? 'bg-[#38BDF8]'
+                      : remainingSec <= 5
+                        ? 'bg-[#F59E0B]'
+                        : 'bg-[#38BDF8]'
                 }`}
                 style={{
                   width:
@@ -599,40 +803,41 @@ export function SemifinalMatchCard({
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Pergunta e 5 Alternativas (A, B, C, D, E) */}
       <div className="flex flex-1 flex-col p-5">
         {isFinished ? (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-[#FACC15]/35 bg-[#090D0B]/70 px-5 py-10 text-center">
-            <Trophy className="h-11 w-11 text-[#FACC15]" aria-hidden="true" />
-            <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#FACC15]">
+          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-[#F59E0B]/35 bg-[#070B14]/70 px-5 py-10 text-center">
+            <Trophy className="h-11 w-11 text-[#F59E0B]" aria-hidden="true" />
+            <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#F59E0B]">
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               {isFinal ? 'Campeão consagrado' : 'Semifinal encerrada'}
             </p>
-            <h3 className="mt-1 font-display text-3xl font-extrabold text-[#F4F6F4]">
+            <h3 className="mt-1 font-display text-3xl font-extrabold text-[#F8FAFC]">
               {winnerName ?? 'Vencedor definido'}
             </h3>
-            <p className="mt-1 text-sm text-[#9AA8A0]">
+            <p className="mt-1 text-sm text-[#94A3B8]">
               {isFinal
                 ? 'Campeão do EQUIPE EVITA MISTÉRIO!'
                 : 'Classificado para a Grande Final do EQUIPE EVITA MISTÉRIO.'}
             </p>
           </div>
         ) : !activeQuestion ? (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-white/20 bg-[#090D0B]/70 px-5 py-10 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-white/20 bg-[#070B14]/70 px-5 py-10 text-center">
             <FilePlus2
               className={`h-9 w-9 ${
-                isFinal ? 'text-[#FACC15]' : 'text-[#22C55E]'
+                isFinal ? 'text-[#F59E0B]' : 'text-[#38BDF8]'
               }`}
               aria-hidden="true"
             />
-            <h3 className="mt-3 font-display text-2xl font-bold text-[#F4F6F4]">
+            <h3 className="mt-3 font-display text-2xl font-bold text-[#F8FAFC]">
               {questions.length > 0 && currentIndex >= questions.length
                 ? `Sem pergunta na posição ${currentIndex + 1}`
                 : `Nenhuma pergunta para ${label}`}
             </h3>
-            <p className="mt-1.5 max-w-sm text-sm text-[#9AA8A0]">
+            <p className="mt-1.5 max-w-sm text-sm text-[#94A3B8]">
               {isHost
                 ? questions.length > 0 && currentIndex >= questions.length
                   ? 'Uma pergunta pode ter sido removida. Cadastre outra ou encerre o confronto.'
@@ -643,10 +848,10 @@ export function SemifinalMatchCard({
               <button
                 type="button"
                 onClick={() => onOpenQuestions(matchId)}
-                className={`mt-4 min-h-[40px] rounded-md px-4 py-2 text-xs font-bold text-[#090D0B] transition-colors cursor-pointer ${
+                className={`mt-4 min-h-[40px] rounded-md px-4 py-2 text-xs font-bold text-[#070B14] transition-colors cursor-pointer ${
                   isFinal
-                    ? 'bg-[#FACC15] hover:bg-[#EAB308]'
-                    : 'bg-[#22C55E] hover:bg-[#16A34A]'
+                    ? 'bg-[#F59E0B] hover:bg-[#D97706]'
+                    : 'bg-[#38BDF8] hover:bg-[#0EA5E9]'
                 }`}
               >
                 Cadastrar perguntas
@@ -654,114 +859,143 @@ export function SemifinalMatchCard({
             )}
           </div>
         ) : phase === 'waiting' && !isHost ? (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-white/10 bg-[#090D0B]/70 px-5 py-10 text-center">
-            <Clock className="h-8 w-8 text-[#FACC15]" aria-hidden="true" />
-            <h3 className="mt-3 font-display text-2xl font-bold text-[#F4F6F4]">
+          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-white/10 bg-[#070B14]/70 px-5 py-10 text-center">
+            <Clock className="h-8 w-8 text-[#F59E0B]" aria-hidden="true" />
+            <h3 className="mt-3 font-display text-2xl font-bold text-[#F8FAFC]">
               Aguardando lançamento da pergunta {currentIndex + 1}
             </h3>
-            <p className="mt-1.5 text-sm text-[#9AA8A0]">
+            <p className="mt-1.5 text-sm text-[#94A3B8]">
               Assim que o anfitrião lançar, as 5 alternativas (A a E) e o
               cronômetro aparecerão ao vivo.
             </p>
           </div>
         ) : (
           <div className="flex flex-1 flex-col">
-            <div className="rounded-xl border border-white/10 bg-[#090D0B] p-4">
+            <div className="rounded-xl border border-white/10 bg-[#070B14] p-4">
               {activeQuestion.isExtra && (
-                <p className="mb-1.5 text-xs font-bold tracking-wider text-[#FACC15] uppercase">
+                <p className="mb-1.5 text-xs font-bold tracking-wider text-[#F59E0B] uppercase">
                   Pergunta extra de desempate
                 </p>
               )}
               {phase === 'waiting' && isHost && (
-                <p className="mb-1.5 text-xs font-medium text-[#FACC15]">
+                <p className="mb-1.5 text-xs font-medium text-[#F59E0B]">
                   Prévia do anfitrião (ainda oculta para os jogadores)
                 </p>
               )}
-              {phase === 'answering' && isSpeaking && (
-                <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[#22C55E]">
-                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#22C55E]" />
+              {phase === 'answering' && isBuzzerLocked && (
+                <div className="mb-2 flex items-center gap-2 text-xs font-bold text-[#F59E0B]">
+                  <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    PERGUNTA PARADA — {buzzedPlayerName} apertou Adivinhar!
+                  </span>
+                </div>
+              )}
+              {phase === 'answering' && !isBuzzerLocked && isSpeaking && (
+                <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[#38BDF8]">
+                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#38BDF8]" />
                   <span>Pergunta em leitura...</span>
                 </div>
               )}
-              <p className="min-h-[3.25rem] text-base font-semibold leading-snug text-[#F4F6F4] sm:text-lg">
-                {phase === 'answering' && isSpeaking
-                  ? revealedSpeechText
+              <p className="min-h-[3.25rem] text-base font-semibold leading-snug text-[#F8FAFC] sm:text-lg">
+                {phase === 'answering' && (isSpeaking || isBuzzerLocked)
+                  ? `${revealedSpeechText}${isCutShort ? '...' : ''}`
                   : activeQuestion.text}
-                {phase === 'answering' && isSpeaking && (
+                {phase === 'answering' && isSpeaking && !isBuzzerLocked && (
                   <span
                     aria-hidden="true"
-                    className="ml-1 inline-block h-[1.05em] w-[3px] translate-y-[2px] animate-pulse rounded-full bg-[#22C55E]"
+                    className="ml-1 inline-block h-[1.05em] w-[3px] translate-y-[2px] animate-pulse rounded-full bg-[#38BDF8]"
                   />
                 )}
               </p>
             </div>
 
-            {/* Área de Resposta: Chute livre (sem alternativas) / Fala em andamento + Chutar / 5 Alternativas */}
-            {phase === 'answering' && myPlayerNumber !== null && myMode === 'guess' ? (
-              <div className="mt-4 rounded-xl border border-[#FACC15]/50 bg-[#191910] p-4 sm:p-5">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#FACC15]">
-                  <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Modo chute travado — sem alternativas</span>
-                </div>
-
-                {myAnswered ? (
-                  <div className="mt-3 rounded-lg border border-[#22C55E]/40 bg-[#090D0B]/80 px-4 py-3">
-                    <p className="text-xs text-[#9AA8A0]">Seu chute enviado:</p>
-                    <p className="mt-1 text-base font-bold text-[#22C55E]">
-                      &ldquo;{myGuessText}&rdquo;
-                    </p>
-                    <p className="mt-1.5 text-xs text-[#9AA8A0]">
-                      Aguardando a revelação da resposta correta.
-                    </p>
+            {/* Área de Resposta: Botão Adivinhar exclusivo / Bloqueado / Fala em andamento / 5 Alternativas */}
+            {phase === 'answering' && isBuzzerLocked ? (
+              iBuzzed ? (
+                <div className="mt-4 rounded-xl border border-[#F59E0B]/60 bg-[#1B1914] p-4 sm:p-5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#F59E0B]">
+                    <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Sua vez exclusiva — responda sem alternativas</span>
                   </div>
-                ) : (
-                  <form onSubmit={handleGuessFormSubmit} className="mt-3 space-y-3">
-                    <div>
-                      <label
-                        htmlFor={`guess-input-${matchId}`}
-                        className="sr-only"
-                      >
-                        Digite seu chute sem alternativas
-                      </label>
-                      <input
-                        id={`guess-input-${matchId}`}
-                        ref={guessInputRef}
-                        type="text"
-                        value={guessDraft}
-                        onChange={(e) =>
-                          setGuessDraft(e.target.value.slice(0, GUESS_MAX_LENGTH))
-                        }
-                        maxLength={GUESS_MAX_LENGTH}
-                        disabled={!canSubmitGuess}
-                        placeholder="Digite sua resposta..."
-                        autoComplete="off"
-                        className="min-h-[48px] w-full rounded-lg border border-[#FACC15]/40 bg-[#090D0B] px-4 py-2.5 text-base font-medium text-[#F4F6F4] placeholder-[#6E7D74] outline-none focus:border-[#FACC15] disabled:opacity-50"
-                      />
+
+                  {myAnswered ? (
+                    <div className="mt-3 rounded-lg border border-[#38BDF8]/40 bg-[#070B14]/80 px-4 py-3">
+                      <p className="text-xs text-[#94A3B8]">Sua resposta enviada:</p>
+                      <p className="mt-1 text-base font-bold text-[#38BDF8]">
+                        &ldquo;{myGuessText}&rdquo;
+                      </p>
+                      <p className="mt-1.5 text-xs text-[#94A3B8]">
+                        Revelando o resultado...
+                      </p>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs text-[#C3CDC7]">
-                        Escreva o nome/resposta · {guessDraft.length}/{GUESS_MAX_LENGTH}
-                      </span>
-                      <button
-                        type="submit"
-                        disabled={!canSubmitGuess || !guessDraft.trim()}
-                        className="flex min-h-[42px] items-center justify-center gap-2 rounded-md bg-[#FACC15] px-5 py-2 text-sm font-bold text-[#090D0B] transition-colors hover:bg-[#EAB308] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap cursor-pointer"
-                      >
-                        <Send className="h-4 w-4" aria-hidden="true" />
-                        <span>Enviar chute</span>
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
+                  ) : (
+                    <form onSubmit={handleGuessFormSubmit} className="mt-3 space-y-3">
+                      <div>
+                        <label
+                          htmlFor={`guess-input-${matchId}`}
+                          className="sr-only"
+                        >
+                          Digite sua resposta sem alternativas
+                        </label>
+                        <input
+                          id={`guess-input-${matchId}`}
+                          ref={guessInputRef}
+                          type="text"
+                          value={guessDraft}
+                          onChange={(e) =>
+                            setGuessDraft(e.target.value.slice(0, GUESS_MAX_LENGTH))
+                          }
+                          maxLength={GUESS_MAX_LENGTH}
+                          disabled={!canSubmitGuess}
+                          placeholder="Digite sua resposta..."
+                          autoComplete="off"
+                          className="min-h-[48px] w-full rounded-lg border border-[#F59E0B]/50 bg-[#070B14] px-4 py-2.5 text-base font-medium text-[#F8FAFC] placeholder-[#64748B] outline-none focus:border-[#F59E0B] disabled:opacity-50"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-[#CBD5E1]">
+                          Acertou: <strong className="text-[#38BDF8]">+1 pra você</strong> · Errou ou zerou:{' '}
+                          <strong className="text-[#F59E0B]">+1 pro adversário</strong> ({remainingSec}s)
+                        </span>
+                        <button
+                          type="submit"
+                          disabled={!canSubmitGuess || !guessDraft.trim()}
+                          className="flex min-h-[42px] items-center justify-center gap-2 rounded-md bg-[#F59E0B] px-5 py-2 text-sm font-bold text-[#070B14] transition-colors hover:bg-[#D97706] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap cursor-pointer"
+                        >
+                          <Send className="h-4 w-4" aria-hidden="true" />
+                          <span>Enviar resposta</span>
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-4 flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#1B1914]/80 px-5 py-10 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#F59E0B]/40 bg-[#070B14] text-[#F59E0B]">
+                    <Lock className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <h3 className="font-display text-2xl font-bold text-[#F59E0B]">
+                    {myPlayerNumber !== null
+                      ? `Vez de ${buzzedPlayerName}!`
+                      : `${buzzedPlayerName} apertou Adivinhar!`}
+                  </h3>
+                  <p className="max-w-sm text-sm text-[#E2E8F0]">
+                    {myPlayerNumber !== null
+                      ? `${buzzedPlayerName} parou a pergunta primeiro e tem a vez exclusiva para responder. Aguarde o resultado.`
+                      : `A pergunta parou na palavra exibida acima. Somente ${buzzedPlayerName} pode responder nesta rodada.`}
+                  </p>
+                </div>
+              )
             ) : phase === 'answering' && isSpeaking ? (
-              <div className="mt-4 flex flex-1 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-white/15 bg-[#090D0B]/70 px-5 py-8 text-center">
-                {canClickChutar ? (
+              <div className="mt-4 flex flex-1 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-white/15 bg-[#070B14]/70 px-5 py-8 text-center">
+                {canClickAdivinhar ? (
                   <>
-                    <p className="max-w-sm text-sm text-[#C3CDC7]">
-                      Sabe a resposta antes de acabar a leitura? Clique em{' '}
-                      <strong className="text-[#FACC15]">Chutar</strong> para
-                      responder escrevendo, <strong>sem alternativas</strong>.
+                    <p className="max-w-sm text-sm text-[#CBD5E1]">
+                      Aperte{' '}
+                      <strong className="text-[#F59E0B]">Adivinhar</strong> para{' '}
+                      <strong>parar a pergunta na hora</strong> e responder em{' '}
+                      <strong>10s</strong> (sem alternativas). Se acertar: +1
+                      para você. Se errar: <strong>+1 para o adversário!</strong>
                     </p>
                     <button
                       type="button"
@@ -771,20 +1005,22 @@ export function SemifinalMatchCard({
                           void onEnterGuessMode(
                             matchId,
                             myPlayerNumber,
-                            currentIndex
+                            currentIndex,
+                            visibleWordCount
                           );
                         }
                       }}
-                      className="flex min-h-[52px] items-center justify-center gap-2.5 rounded-xl bg-[#FACC15] px-8 py-3 font-display text-2xl font-extrabold tracking-wide text-[#090D0B] uppercase transition-transform hover:scale-[1.02] hover:bg-[#EAB308] active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                      className="flex min-h-[54px] items-center justify-center gap-2.5 rounded-xl bg-[#F59E0B] px-8 py-3 font-display text-2xl font-extrabold tracking-wide text-[#070B14] uppercase transition-transform hover:scale-[1.02] hover:bg-[#D97706] active:scale-[0.99] disabled:opacity-50 cursor-pointer"
                     >
                       <Zap className="h-5 w-5" aria-hidden="true" />
-                      <span>Chutar</span>
+                      <span>Adivinhar</span>
                     </button>
                   </>
                 ) : (
-                  <p className="max-w-sm text-sm text-[#9AA8A0]">
-                    A leitura está em andamento. As 5 alternativas (A a E) vão
-                    aparecer automaticamente ao final da pergunta.
+                  <p className="max-w-sm text-sm text-[#94A3B8]">
+                    A leitura está em andamento. O primeiro jogador que apertar
+                    Adivinhar para a pergunta e responde sozinho — senão, as 5
+                    alternativas (A a E) aparecem no final.
                   </p>
                 )}
               </div>
@@ -814,21 +1050,25 @@ export function SemifinalMatchCard({
                       }
                       className={`flex min-h-[50px] w-full items-center gap-3 rounded-lg border px-4 py-2.5 text-left text-sm transition-colors disabled:cursor-default ${
                         isCorrect
-                          ? 'border-[#22C55E] bg-[#22C55E]/20 text-[#F4F6F4]'
+                          ? 'border-[#10B981] bg-[#10B981]/20 text-[#F8FAFC]'
                           : isWrongSelected
-                            ? 'border-[#FACC15] bg-[#FACC15]/15 text-[#FEF08A]'
+                            ? 'border-[#F43F5E] bg-[#F43F5E]/18 text-[#FECDD3]'
                             : isSelectedByMe
-                              ? 'border-[#22C55E] bg-[#22C55E]/15 text-[#F4F6F4]'
+                              ? 'border-[#38BDF8] bg-[#38BDF8]/18 text-[#F8FAFC]'
                               : canSelectOption
-                                ? 'border-white/15 bg-[#0D1310] text-[#E5ECE8] hover:border-[#22C55E] hover:bg-[#16231B] cursor-pointer'
-                                : 'border-white/10 bg-[#0D1310] text-[#9AA8A0]'
+                                ? 'border-white/15 bg-[#0B1222] text-[#E2E8F0] hover:border-[#38BDF8] hover:bg-[#162845] cursor-pointer'
+                                : 'border-white/10 bg-[#0B1222] text-[#94A3B8]'
                       }`}
                     >
                       <span
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded font-mono text-xs font-bold ${
-                          isCorrect || isSelectedByMe
-                            ? 'bg-[#22C55E] text-[#090D0B]'
-                            : 'bg-white/10 text-[#FACC15]'
+                          isCorrect
+                            ? 'bg-[#10B981] text-[#070B14]'
+                            : isWrongSelected
+                              ? 'bg-[#F43F5E] text-[#F8FAFC]'
+                              : isSelectedByMe
+                                ? 'bg-[#38BDF8] text-[#070B14]'
+                                : 'bg-white/10 text-[#F59E0B]'
                         }`}
                       >
                         {letter}
@@ -842,53 +1082,92 @@ export function SemifinalMatchCard({
               </div>
             )}
 
-            {myAnswered && myMode !== 'guess' && phase === 'answering' && (
-              <p className="mt-3 text-center text-xs font-medium text-[#22C55E]">
+            {isOptionLocked && (
+              <p className="mt-3 text-center text-xs font-semibold text-[#F59E0B]">
+                {buzzedPlayerName} respondeu primeiro! Revelando resultado...
+              </p>
+            )}
+
+            {phase === 'answering' && !isSpeaking && !hasBuzzerInRound && (
+              <p className="mt-3 text-center text-xs text-[#CBD5E1]">
+                Quem clicar primeiro vale: acertou <strong className="text-[#38BDF8]">+1</strong> · errou{' '}
+                <strong className="text-[#F59E0B]">+1 pro adversário</strong>.
+              </p>
+            )}
+
+            {myAnswered && myMode !== 'guess' && phase === 'answering' && !isOptionLocked && (
+              <p className="mt-3 text-center text-xs font-medium text-[#38BDF8]">
                 Resposta registrada (sem possibilidade de alteração). Aguardando
                 revelação.
               </p>
             )}
 
             {phase === 'revealed' && (
-              <div className="mt-3 space-y-2 rounded-lg border border-white/10 bg-[#090D0B]/70 px-3.5 py-2.5 text-xs text-[#C3CDC7]">
+              <div className="mt-3 space-y-2 rounded-lg border border-white/10 bg-[#070B14]/70 px-3.5 py-2.5 text-xs text-[#CBD5E1]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
                     {player1Name}:{' '}
                     <strong
-                      className={p1Scored ? 'text-[#22C55E]' : 'text-[#F4F6F4]'}
+                      className={p1Scored ? 'text-[#38BDF8]' : 'text-[#F8FAFC]'}
                     >
-                      {p1Answered
-                        ? p1IsGuess
-                          ? `Chute: "${p1GuessText}" · ${
-                              p1Scored ? '+1 ponto' : '0 ponto'
-                            }`
-                          : `${OPTION_LETTERS[match?.p1Choice ?? 0] ?? '—'} · ${
-                              p1Scored ? '+1 ponto' : '0 ponto'
-                            }`
-                        : 'Sem resposta · 0 ponto'}
+                      {hasBuzzerInRound && buzzedPlayerNumber === 2
+                        ? p1GotOpponentPenaltyPoint
+                          ? p2Answered
+                            ? 'Adversário errou · +1 ponto'
+                            : 'Adversário sem tempo · +1 ponto'
+                          : 'Bloqueado · 0 ponto'
+                        : p1Answered
+                          ? p1IsGuess
+                            ? `Adivinhou: "${p1GuessText}" · ${
+                                p1DirectCorrect ? '+1 ponto' : '0 ponto (rival +1)'
+                              }`
+                            : `${OPTION_LETTERS[match?.p1Choice ?? 0] ?? '—'} · ${
+                                p1DirectCorrect ? '+1 ponto' : '0 ponto (rival +1)'
+                              }`
+                          : hasBuzzerInRound && buzzedPlayerNumber === 1
+                            ? 'Tempo esgotado · 0 ponto (rival +1)'
+                            : 'Sem resposta · 0 ponto'}
                     </strong>
                   </span>
                   <span>
                     {player2Name}:{' '}
                     <strong
-                      className={p2Scored ? 'text-[#22C55E]' : 'text-[#F4F6F4]'}
+                      className={p2Scored ? 'text-[#38BDF8]' : 'text-[#F8FAFC]'}
                     >
-                      {p2Answered
-                        ? p2IsGuess
-                          ? `Chute: "${p2GuessText}" · ${
-                              p2Scored ? '+1 ponto' : '0 ponto'
-                            }`
-                          : `${OPTION_LETTERS[match?.p2Choice ?? 0] ?? '—'} · ${
-                              p2Scored ? '+1 ponto' : '0 ponto'
-                            }`
-                        : 'Sem resposta · 0 ponto'}
+                      {hasBuzzerInRound && buzzedPlayerNumber === 1
+                        ? p2GotOpponentPenaltyPoint
+                          ? p1Answered
+                            ? 'Adversário errou · +1 ponto'
+                            : 'Adversário sem tempo · +1 ponto'
+                          : 'Bloqueado · 0 ponto'
+                        : p2Answered
+                          ? p2IsGuess
+                            ? `Adivinhou: "${p2GuessText}" · ${
+                                p2DirectCorrect ? '+1 ponto' : '0 ponto (rival +1)'
+                              }`
+                            : `${OPTION_LETTERS[match?.p2Choice ?? 0] ?? '—'} · ${
+                                p2DirectCorrect ? '+1 ponto' : '0 ponto (rival +1)'
+                              }`
+                          : hasBuzzerInRound && buzzedPlayerNumber === 2
+                            ? 'Tempo esgotado · 0 ponto (rival +1)'
+                            : 'Sem resposta · 0 ponto'}
                     </strong>
                   </span>
                 </div>
                 {isHost && anyoneUsedGuess && (
-                  <p className="text-[11px] text-[#FACC15]">
-                    Se um chute escrito estiver certo com pequena diferença de
-                    grafia, ajuste o placar acima (+1 / -1).
+                  <p className="text-[11px] text-[#F59E0B]">
+                    Se a resposta escrita estiver certa com pequena diferença de
+                    grafia, ajuste o placar acima (+1 em quem adivinhou e -1 no
+                    adversário).
+                  </p>
+                )}
+                {!isFinished && questions.length > 0 && autoAdvanceSec > 0 && (
+                  <p className="border-t border-white/10 pt-2 text-[11px] font-medium text-[#38BDF8]">
+                    {currentIndex + 1 < questions.length
+                      ? `Próxima pergunta automática em ${autoAdvanceSec}s...`
+                      : score1 !== score2
+                        ? `Encerrando confronto em ${autoAdvanceSec}s...`
+                        : `Empate! Sorteando pergunta extra em ${autoAdvanceSec}s...`}
                   </p>
                 )}
               </div>
@@ -896,13 +1175,13 @@ export function SemifinalMatchCard({
             {needsTiebreaker && (
               <div
                 role="alert"
-                className="mt-4 flex flex-col gap-3 rounded-xl border border-[#FACC15]/60 bg-[#191910] p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="mt-4 flex flex-col gap-3 rounded-xl border border-[#F59E0B]/60 bg-[#1B1914] p-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="text-sm text-[#FEF08A]">
-                  <p className="font-display text-xl font-bold text-[#FACC15]">
+                <div className="text-sm text-[#FDE68A]">
+                  <p className="font-display text-xl font-bold text-[#F59E0B]">
                     Empate na Grande Final ({score1} × {score2})!
                   </p>
-                  <p className="mt-0.5 text-xs text-[#E5ECE8]">
+                  <p className="mt-0.5 text-xs text-[#E2E8F0]">
                     É obrigatório realizar uma pergunta extra de desempate para
                     definir o campeão.
                   </p>
@@ -912,7 +1191,7 @@ export function SemifinalMatchCard({
                     type="button"
                     disabled={busy}
                     onClick={() => onOpenQuestions('final', true)}
-                    className="flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-md bg-[#FACC15] px-4 py-2 text-xs font-bold text-[#090D0B] transition-colors hover:bg-[#EAB308] whitespace-nowrap cursor-pointer"
+                    className="flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-md bg-[#F59E0B] px-4 py-2 text-xs font-bold text-[#070B14] transition-colors hover:bg-[#D97706] whitespace-nowrap cursor-pointer"
                   >
                     <FilePlus2 className="h-4 w-4" aria-hidden="true" />
                     <span>Cadastrar pergunta extra</span>
@@ -926,12 +1205,12 @@ export function SemifinalMatchCard({
 
       {/* Controles do Anfitrião */}
       {isHost && !isFinished && match && (
-        <div className="border-t border-white/10 bg-[#0D1310] px-5 py-3.5">
+        <div className="border-t border-white/10 bg-[#0B1222] px-5 py-3.5">
           {confirmingWinner ? (
             <div className="space-y-2.5">
               {isFinal && isTied ? (
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs font-semibold text-[#FACC15]">
+                  <p className="text-xs font-semibold text-[#F59E0B]">
                     Placar empatado ({score1} × {score2})! Cadastre e lance uma
                     pergunta extra antes de coroar o campeão.
                   </p>
@@ -942,14 +1221,14 @@ export function SemifinalMatchCard({
                         setConfirmingWinner(false);
                         onOpenQuestions('final', true);
                       }}
-                      className="min-h-[38px] rounded-md bg-[#FACC15] px-3 py-1.5 text-xs font-bold text-[#090D0B] hover:bg-[#EAB308] whitespace-nowrap cursor-pointer"
+                      className="min-h-[38px] rounded-md bg-[#F59E0B] px-3 py-1.5 text-xs font-bold text-[#070B14] hover:bg-[#D97706] whitespace-nowrap cursor-pointer"
                     >
                       Pergunta extra
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingWinner(false)}
-                      className="min-h-[38px] rounded-md border border-white/15 px-3 py-1.5 text-xs text-[#9AA8A0] hover:text-[#F4F6F4] cursor-pointer"
+                      className="min-h-[38px] rounded-md border border-white/15 px-3 py-1.5 text-xs text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -957,7 +1236,7 @@ export function SemifinalMatchCard({
                 </div>
               ) : (
                 <>
-                  <p className="text-xs font-semibold text-[#FACC15]">
+                  <p className="text-xs font-semibold text-[#F59E0B]">
                     Confirmar vencedor da {label}
                     {!isFinal && isTied
                       ? ` (empate em ${score1} × ${score2} — escolha após desempate):`
@@ -971,7 +1250,7 @@ export function SemifinalMatchCard({
                         if (player1Uid) void onFinishMatch(matchId, player1Uid);
                         setConfirmingWinner(false);
                       }}
-                      className="min-h-[38px] flex-1 rounded-md bg-[#22C55E] px-3 py-1.5 text-xs font-bold text-[#090D0B] hover:bg-[#16A34A] whitespace-nowrap cursor-pointer"
+                      className="min-h-[38px] flex-1 rounded-md bg-[#38BDF8] px-3 py-1.5 text-xs font-bold text-[#070B14] hover:bg-[#0EA5E9] whitespace-nowrap cursor-pointer"
                     >
                       {player1Name} ({match.score1})
                     </button>
@@ -982,14 +1261,14 @@ export function SemifinalMatchCard({
                         if (player2Uid) void onFinishMatch(matchId, player2Uid);
                         setConfirmingWinner(false);
                       }}
-                      className="min-h-[38px] flex-1 rounded-md bg-[#22C55E] px-3 py-1.5 text-xs font-bold text-[#090D0B] hover:bg-[#16A34A] whitespace-nowrap cursor-pointer"
+                      className="min-h-[38px] flex-1 rounded-md bg-[#38BDF8] px-3 py-1.5 text-xs font-bold text-[#070B14] hover:bg-[#0EA5E9] whitespace-nowrap cursor-pointer"
                     >
                       {player2Name} ({match.score2})
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingWinner(false)}
-                      className="min-h-[38px] rounded-md border border-white/15 px-3 py-1.5 text-xs text-[#9AA8A0] hover:text-[#F4F6F4] cursor-pointer"
+                      className="min-h-[38px] rounded-md border border-white/15 px-3 py-1.5 text-xs text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -1011,21 +1290,21 @@ export function SemifinalMatchCard({
                         activeQuestion.text
                       )
                     }
-                    className="flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#22C55E] px-3.5 py-1.5 text-xs font-bold text-[#090D0B] hover:bg-[#16A34A] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                    className="flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#38BDF8] px-3.5 py-1.5 text-xs font-bold text-[#070B14] hover:bg-[#0EA5E9] disabled:opacity-50 whitespace-nowrap cursor-pointer"
                   >
                     <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Lançar pergunta</span>
                   </button>
                 )}
 
-                {activeQuestion && phase === 'answering' && isSpeaking && (
+                {activeQuestion && phase === 'answering' && isSpeaking && !isBuzzerLocked && (
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() =>
                       onSkipSpeechReveal(matchId, answerDurationBase)
                     }
-                    className="flex min-h-[38px] items-center gap-1.5 rounded-md border border-white/20 px-3 py-1.5 text-xs font-semibold text-[#F4F6F4] hover:border-[#22C55E] hover:text-[#22C55E] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                    className="flex min-h-[38px] items-center gap-1.5 rounded-md border border-white/20 px-3 py-1.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#38BDF8] hover:text-[#38BDF8] disabled:opacity-50 whitespace-nowrap cursor-pointer"
                   >
                     <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Pular leitura</span>
@@ -1043,7 +1322,7 @@ export function SemifinalMatchCard({
                         correctOptionText
                       )
                     }
-                    className="flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#FACC15] px-3.5 py-1.5 text-xs font-bold text-[#090D0B] hover:bg-[#EAB308] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                    className="flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#F59E0B] px-3.5 py-1.5 text-xs font-bold text-[#070B14] hover:bg-[#D97706] disabled:opacity-50 whitespace-nowrap cursor-pointer"
                   >
                     <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Revelar agora</span>
@@ -1058,13 +1337,14 @@ export function SemifinalMatchCard({
                       onNextQuestion(
                         matchId,
                         currentIndex + 1,
-                        questions[currentIndex + 1]?.durationSec ?? 20
+                        questions[currentIndex + 1]?.durationSec ?? 20,
+                        questions[currentIndex + 1]?.text ?? ''
                       )
                     }
-                    className={`flex min-h-[38px] items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-bold text-[#090D0B] disabled:opacity-50 whitespace-nowrap cursor-pointer ${
+                    className={`flex min-h-[38px] items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-bold text-[#070B14] disabled:opacity-50 whitespace-nowrap cursor-pointer ${
                       nextQuestionIsExtra
-                        ? 'bg-[#FACC15] hover:bg-[#EAB308]'
-                        : 'bg-[#22C55E] hover:bg-[#16A34A]'
+                        ? 'bg-[#F59E0B] hover:bg-[#D97706]'
+                        : 'bg-[#38BDF8] hover:bg-[#0EA5E9]'
                     }`}
                   >
                     <span>
@@ -1079,7 +1359,7 @@ export function SemifinalMatchCard({
                 <button
                   type="button"
                   onClick={() => onOpenQuestions(matchId)}
-                  className="min-h-[38px] rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-[#C3CDC7] transition-colors hover:border-[#22C55E] hover:text-[#22C55E] whitespace-nowrap cursor-pointer"
+                  className="min-h-[38px] rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-[#CBD5E1] transition-colors hover:border-[#38BDF8] hover:text-[#38BDF8] whitespace-nowrap cursor-pointer"
                 >
                   Perguntas ({questions.length})
                 </button>
@@ -1090,7 +1370,7 @@ export function SemifinalMatchCard({
                   type="button"
                   disabled={busy}
                   onClick={() => void onFinishMatch('final', finalLeaderUid)}
-                  className="flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#FACC15] px-4 py-1.5 text-xs font-bold text-[#090D0B] transition-colors hover:bg-[#EAB308] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                  className="flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#F59E0B] px-4 py-1.5 text-xs font-bold text-[#070B14] transition-colors hover:bg-[#D97706] disabled:opacity-50 whitespace-nowrap cursor-pointer"
                 >
                   <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Coroar {finalLeaderName}</span>
@@ -1104,7 +1384,7 @@ export function SemifinalMatchCard({
                       ? onOpenQuestions('final', true)
                       : setConfirmingWinner(true)
                   }
-                  className="flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#FACC15]/40 px-3 py-1.5 text-xs font-semibold text-[#FACC15] transition-colors hover:bg-[#FACC15]/10 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                  className="flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#F59E0B]/40 px-3 py-1.5 text-xs font-semibold text-[#F59E0B] transition-colors hover:bg-[#F59E0B]/10 disabled:opacity-50 whitespace-nowrap cursor-pointer"
                 >
                   <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>

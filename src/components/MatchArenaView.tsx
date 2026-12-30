@@ -53,8 +53,10 @@ interface MatchArenaViewProps {
   onNextQuestion: (
     matchId: MatchId,
     nextIndex: number,
-    durationSec: number
+    durationSec: number,
+    questionText?: string
   ) => Promise<void>;
+  onAutoExtraQuestion: (matchId: MatchId) => Promise<void>;
   onSubmitAnswer: (
     matchId: MatchId,
     playerNumber: 1 | 2,
@@ -64,7 +66,8 @@ interface MatchArenaViewProps {
   onEnterGuessMode: (
     matchId: MatchId,
     playerNumber: 1 | 2,
-    questionIndex: number
+    questionIndex: number,
+    stoppedWordCount: number
   ) => Promise<void>;
   onSubmitGuess: (
     matchId: MatchId,
@@ -102,6 +105,7 @@ export function MatchArenaView({
   onSkipSpeechReveal,
   onRevealQuestion,
   onNextQuestion,
+  onAutoExtraQuestion,
   onSubmitAnswer,
   onEnterGuessMode,
   onSubmitGuess,
@@ -135,7 +139,7 @@ export function MatchArenaView({
       : 'semi1';
 
   const [mobileFocus, setMobileFocus] = useState<'semi1' | 'semi2'>(myMatchDefault);
-  const [trophyFailed, setTrophyFailed] = useState(false);
+  const [strikerFailed, setStrikerFailed] = useState(false);
   const [countdownRemaining, setCountdownRemaining] = useState<number>(0);
 
   useEffect(() => {
@@ -188,7 +192,30 @@ export function MatchArenaView({
   const countdownActive =
     !finalFinished &&
     finalCountdownEndsAtMs !== null &&
-    countdownRemaining > 0;
+    finalCountdownEndsAtMs > Date.now();
+
+  // Ao zerar a contagem de 10s da Grande Final, a máquina lança automaticamente a pergunta 1
+  useEffect(() => {
+    if (!isHost || mode !== 'final' || finalFinished || !finalMatch) return;
+    if (finalMatch.status !== 'active' || finalMatch.questionPhase !== 'waiting') return;
+    if (countdownActive || finalQuestions.length === 0) return;
+    if (finalMatch.currentQuestionIndex !== 0) return;
+
+    const q0 = finalQuestions[0];
+    if (!q0) return;
+    const timer = window.setTimeout(() => {
+      void onLaunchQuestion('final', q0.durationSec, q0.text);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [
+    isHost,
+    mode,
+    finalFinished,
+    finalMatch,
+    countdownActive,
+    finalQuestions,
+    onLaunchQuestion,
+  ]);
 
   const runnerUpUid =
     championUid && championUid === finalP1Uid
@@ -215,8 +242,8 @@ export function MatchArenaView({
       <div className="flex flex-col gap-5 border-b border-white/10 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p
-            className={`text-sm font-medium ${
-              mode === 'final' ? 'text-[#FACC15]' : 'text-[#22C55E]'
+            className={`text-sm font-semibold ${
+              mode === 'final' ? 'text-[#F59E0B]' : 'text-[#38BDF8]'
             }`}
           >
             {mode === 'final'
@@ -225,14 +252,14 @@ export function MatchArenaView({
                 : 'Etapa decisiva · 5 alternativas (A a E)'
               : 'Confrontos simultâneos · 5 alternativas (A a E)'}
           </p>
-          <h1 className="mt-1 font-display text-4xl font-bold tracking-tight text-[#F4F6F4] sm:text-5xl">
+          <h1 className="mt-1 font-display text-4xl font-bold tracking-tight text-[#F8FAFC] sm:text-5xl">
             {mode === 'final'
               ? finalFinished
                 ? 'Fim de Campeonato!'
                 : 'Arena da Grande Final'
               : 'Semifinais Simultâneas'}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#9AA8A0] sm:text-base">
+          <p className="mt-2 max-w-2xl text-sm text-[#94A3B8] sm:text-base">
             {mode === 'final'
               ? finalFinished
                 ? 'Confira o campeão, o vice-campeão e a pontuação oficial da Grande Final.'
@@ -254,8 +281,8 @@ export function MatchArenaView({
               }
               className={`flex min-h-[40px] items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 mode === 'final'
-                  ? 'border-[#FACC15]/50 text-[#FACC15] hover:bg-[#FACC15]/10'
-                  : 'border-[#22C55E]/50 text-[#22C55E] hover:bg-[#22C55E]/10'
+                  ? 'border-[#F59E0B]/50 text-[#F59E0B] hover:bg-[#F59E0B]/10'
+                  : 'border-[#38BDF8]/50 text-[#38BDF8] hover:bg-[#38BDF8]/10'
               }`}
             >
               <FilePlus2 className="h-4 w-4" aria-hidden="true" />
@@ -263,14 +290,14 @@ export function MatchArenaView({
             </button>
           )}
 
-          <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#111814] p-1">
+          <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#0F172A] p-1">
             <button
               type="button"
               onClick={() => onNavigate('semifinals')}
               className={`min-h-[38px] rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 mode === 'semifinals'
-                  ? 'bg-[#22C55E] text-[#090D0B]'
-                  : 'text-[#9AA8A0] hover:text-[#F4F6F4]'
+                  ? 'bg-[#38BDF8] text-[#070B14]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
             >
               Semifinais
@@ -280,8 +307,8 @@ export function MatchArenaView({
               onClick={() => onNavigate('final')}
               className={`min-h-[38px] rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 mode === 'final'
-                  ? 'bg-[#FACC15] text-[#090D0B]'
-                  : 'text-[#9AA8A0] hover:text-[#F4F6F4]'
+                  ? 'bg-[#F59E0B] text-[#070B14]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
             >
               Grande Final
@@ -293,10 +320,10 @@ export function MatchArenaView({
       {actionError && (
         <div
           role="alert"
-          className="mt-6 flex items-start gap-2.5 rounded-lg border border-[#FACC15]/40 bg-[#FACC15]/10 px-4 py-3 text-sm text-[#FEF08A]"
+          className="mt-6 flex items-start gap-2.5 rounded-lg border border-[#F43F5E]/45 bg-[#F43F5E]/10 px-4 py-3 text-sm text-[#FECDD3]"
         >
           <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-[#FACC15]"
+            className="mt-0.5 h-4 w-4 shrink-0 text-[#F43F5E]"
             aria-hidden="true"
           />
           <span>{actionError}</span>
@@ -311,8 +338,8 @@ export function MatchArenaView({
               onClick={() => setMobileFocus('semi1')}
               className={`min-h-[42px] flex-1 rounded-md border px-3 text-sm font-semibold transition-colors cursor-pointer ${
                 mobileFocus === 'semi1'
-                  ? 'border-[#22C55E] bg-[#22C55E]/15 text-[#22C55E]'
-                  : 'border-white/15 bg-[#111814] text-[#9AA8A0]'
+                  ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#7DD3FC]'
+                  : 'border-white/15 bg-[#0F172A] text-[#94A3B8]'
               }`}
             >
               Semifinal 1 ({semi1?.score1 ?? 0} × {semi1?.score2 ?? 0})
@@ -322,8 +349,8 @@ export function MatchArenaView({
               onClick={() => setMobileFocus('semi2')}
               className={`min-h-[42px] flex-1 rounded-md border px-3 text-sm font-semibold transition-colors cursor-pointer ${
                 mobileFocus === 'semi2'
-                  ? 'border-[#22C55E] bg-[#22C55E]/15 text-[#22C55E]'
-                  : 'border-white/15 bg-[#111814] text-[#9AA8A0]'
+                  ? 'border-[#F43F5E] bg-[#F43F5E]/15 text-[#FDA4AF]'
+                  : 'border-white/15 bg-[#0F172A] text-[#94A3B8]'
               }`}
             >
               Semifinal 2 ({semi2?.score1 ?? 0} × {semi2?.score2 ?? 0})
@@ -348,6 +375,7 @@ export function MatchArenaView({
                 onSkipSpeechReveal={onSkipSpeechReveal}
                 onRevealQuestion={onRevealQuestion}
                 onNextQuestion={onNextQuestion}
+                onAutoExtraQuestion={onAutoExtraQuestion}
                 onSubmitAnswer={onSubmitAnswer}
                 onEnterGuessMode={onEnterGuessMode}
                 onSubmitGuess={onSubmitGuess}
@@ -373,6 +401,7 @@ export function MatchArenaView({
                 onSkipSpeechReveal={onSkipSpeechReveal}
                 onRevealQuestion={onRevealQuestion}
                 onNextQuestion={onNextQuestion}
+                onAutoExtraQuestion={onAutoExtraQuestion}
                 onSubmitAnswer={onSubmitAnswer}
                 onEnterGuessMode={onEnterGuessMode}
                 onSubmitGuess={onSubmitGuess}
@@ -382,23 +411,23 @@ export function MatchArenaView({
             </div>
           </div>
 
-          <div className="mt-8 flex flex-col gap-4 rounded-xl border border-white/15 bg-[#111814] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-8 flex flex-col gap-4 rounded-xl border border-white/15 bg-[#0F172A] p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
               <div className="flex items-center gap-2">
                 {semi1Finished ? (
                   <CheckCircle2
-                    className="h-4 w-4 text-[#22C55E]"
+                    className="h-4 w-4 text-[#10B981]"
                     aria-hidden="true"
                   />
                 ) : (
                   <Clock
-                    className="h-4 w-4 text-[#FACC15]"
+                    className="h-4 w-4 text-[#38BDF8]"
                     aria-hidden="true"
                   />
                 )}
-                <span className="text-[#C3CDC7]">
+                <span className="text-[#CBD5E1]">
                   Semifinal 1:{' '}
-                  <strong className="text-[#F4F6F4]">
+                  <strong className="text-[#F8FAFC]">
                     {semi1Finished
                       ? getNameByUid(semi1?.winnerUid, 'Encerrada')
                       : 'Em andamento'}
@@ -409,18 +438,18 @@ export function MatchArenaView({
               <div className="flex items-center gap-2">
                 {semi2Finished ? (
                   <CheckCircle2
-                    className="h-4 w-4 text-[#22C55E]"
+                    className="h-4 w-4 text-[#10B981]"
                     aria-hidden="true"
                   />
                 ) : (
                   <Clock
-                    className="h-4 w-4 text-[#FACC15]"
+                    className="h-4 w-4 text-[#F43F5E]"
                     aria-hidden="true"
                   />
                 )}
-                <span className="text-[#C3CDC7]">
+                <span className="text-[#CBD5E1]">
                   Semifinal 2:{' '}
-                  <strong className="text-[#F4F6F4]">
+                  <strong className="text-[#F8FAFC]">
                     {semi2Finished
                       ? getNameByUid(semi2?.winnerUid, 'Encerrada')
                       : 'Em andamento'}
@@ -434,7 +463,7 @@ export function MatchArenaView({
               <button
                 type="button"
                 onClick={() => onNavigate('final')}
-                className="flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-[#FACC15] px-5 py-2.5 text-sm font-bold text-[#090D0B] transition-colors hover:bg-[#EAB308] whitespace-nowrap cursor-pointer"
+                className="flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-[#F59E0B] px-5 py-2.5 text-sm font-bold text-[#070B14] transition-colors hover:bg-[#D97706] whitespace-nowrap cursor-pointer"
               >
                 <span>Abrir Grande Final</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -444,7 +473,7 @@ export function MatchArenaView({
                 type="button"
                 disabled={!bothFinished || actionBusy}
                 onClick={onAdvanceToFinal}
-                className="flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-[#FACC15] px-5 py-2.5 text-sm font-bold text-[#090D0B] transition-colors hover:bg-[#EAB308] disabled:bg-[#1F2722] disabled:text-[#7F8E85] disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                className="flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-[#F59E0B] px-5 py-2.5 text-sm font-bold text-[#070B14] transition-colors hover:bg-[#D97706] disabled:bg-[#1E293B] disabled:text-[#64748B] disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
               >
                 {!bothFinished ? (
                   <>
@@ -459,8 +488,8 @@ export function MatchArenaView({
                 )}
               </button>
             ) : (
-              <div className="flex items-center gap-2 text-xs text-[#9AA8A0]">
-                <Lock className="h-4 w-4 text-[#FACC15]" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
+                <Lock className="h-4 w-4 text-[#F59E0B]" aria-hidden="true" />
                 <span>
                   {bothFinished
                     ? 'Aguardando anfitrião iniciar a final'
@@ -473,12 +502,12 @@ export function MatchArenaView({
       ) : !bothFinished &&
         liveRoom?.room.status !== 'final' &&
         liveRoom?.room.status !== 'finished' ? (
-        <section className="mt-10 flex flex-col items-center justify-center rounded-2xl border border-[#FACC15]/35 bg-[#111814] px-6 py-16 text-center">
-          <Lock className="h-12 w-12 text-[#FACC15]" aria-hidden="true" />
-          <h2 className="mt-4 font-display text-3xl font-bold text-[#F4F6F4] sm:text-4xl">
+        <section className="mt-10 flex flex-col items-center justify-center rounded-2xl border border-[#F59E0B]/35 bg-[#0F172A] px-6 py-16 text-center">
+          <Lock className="h-12 w-12 text-[#F59E0B]" aria-hidden="true" />
+          <h2 className="mt-4 font-display text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
             Grande Final bloqueada
           </h2>
-          <p className="mt-2 max-w-lg text-sm leading-relaxed text-[#9AA8A0] sm:text-base">
+          <p className="mt-2 max-w-lg text-sm leading-relaxed text-[#94A3B8] sm:text-base">
             A Grande Final só pode começar quando a <strong>Semifinal 1</strong>{' '}
             e a <strong>Semifinal 2</strong> tiverem sido oficialmente
             encerradas com seus respectivos vencedores.
@@ -486,7 +515,7 @@ export function MatchArenaView({
           <button
             type="button"
             onClick={() => onNavigate('semifinals')}
-            className="mt-6 flex min-h-[44px] items-center gap-2 rounded-md bg-[#22C55E] px-5 py-2.5 text-sm font-bold text-[#090D0B] transition-colors hover:bg-[#16A34A] cursor-pointer"
+            className="mt-6 flex min-h-[44px] items-center gap-2 rounded-md bg-[#38BDF8] px-5 py-2.5 text-sm font-bold text-[#070B14] transition-colors hover:bg-[#0EA5E9] cursor-pointer"
           >
             <span>Voltar às semifinais</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -521,16 +550,16 @@ export function MatchArenaView({
       ) : (
         <section className="mt-8 space-y-5">
           {/* Faixa com os nomes dos dois finalistas */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FACC15]/35 bg-[#191910] px-5 py-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#FACC15]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#1B1914] px-5 py-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#F59E0B]">
               <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Decisão do campeonato · Sem disputa de 3º lugar</span>
             </div>
-            <div className="flex items-center gap-2 font-display text-xl font-bold text-[#F4F6F4] sm:text-2xl">
+            <div className="flex items-center gap-2 font-display text-xl font-bold text-[#F8FAFC] sm:text-2xl">
               <span className="truncate">
                 {getNameByUid(finalP1Uid, 'Vencedor Semifinal 1')}
               </span>
-              <span className="text-sm text-[#FACC15]">×</span>
+              <span className="text-sm text-[#F59E0B]">×</span>
               <span className="truncate">
                 {getNameByUid(finalP2Uid, 'Vencedor Semifinal 2')}
               </span>
@@ -555,6 +584,7 @@ export function MatchArenaView({
                 onSkipSpeechReveal={onSkipSpeechReveal}
                 onRevealQuestion={onRevealQuestion}
                 onNextQuestion={onNextQuestion}
+                onAutoExtraQuestion={onAutoExtraQuestion}
                 onSubmitAnswer={onSubmitAnswer}
                 onEnterGuessMode={onEnterGuessMode}
                 onSubmitGuess={onSubmitGuess}
@@ -564,35 +594,35 @@ export function MatchArenaView({
             </div>
 
             <div className="lg:col-span-4">
-              <div className="relative h-full min-h-[300px] overflow-hidden rounded-2xl border border-[#FACC15]/35 bg-[#111814]">
-                {!trophyFailed ? (
+              <div className="relative h-full min-h-[320px] overflow-hidden rounded-2xl border border-[#F59E0B]/40 bg-[#0F172A]">
+                {!strikerFailed ? (
                   <img
-                    src={ASSETS.trophyFinal}
-                    alt="Troféu da Grande Final do EQUIPE EVITA MISTÉRIO"
+                    src={ASSETS.strikerVolley}
+                    alt="Atacante de futebol finalizando de voleio sob os refletores da Grande Final"
                     referrerPolicy="no-referrer"
-                    onError={() => setTrophyFailed(true)}
-                    className="h-full w-full object-cover object-center"
+                    onError={() => setStrikerFailed(true)}
+                    className="h-full w-full object-cover object-top"
                   />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-                    <Trophy className="h-14 w-14 text-[#FACC15]" aria-hidden="true" />
+                    <Trophy className="h-14 w-14 text-[#F59E0B]" aria-hidden="true" />
                   </div>
                 )}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#090D0B] via-[#090D0B]/70 to-transparent"
+                  className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#070B14] via-[#070B14]/70 to-transparent"
                 />
                 <div className="absolute right-0 bottom-0 left-0 p-6">
-                  <p className="text-xs font-medium text-[#FACC15]">
+                  <p className="text-xs font-semibold text-[#F59E0B]">
                     Troféu do campeonato
                   </p>
-                  <h2 className="mt-1 font-display text-3xl font-bold text-[#F4F6F4]">
+                  <h2 className="mt-1 font-display text-3xl font-bold text-[#F8FAFC]">
                     Campeão EQUIPE EVITA MISTÉRIO
                   </h2>
-                  <p className="mt-1 text-sm text-[#C3CDC7]">
+                  <p className="mt-1 text-sm text-[#CBD5E1]">
                     {liveRoom?.room.championUid
                       ? getNameByUid(liveRoom.room.championUid, 'A definir')
-                      : 'Em caso de empate, pergunta extra obrigatória'}
+                      : 'Em caso de empate, desempate automático'}
                   </p>
                 </div>
               </div>
@@ -606,7 +636,7 @@ export function MatchArenaView({
           <button
             type="button"
             onClick={() => onNavigate('bracket')}
-            className="flex min-h-[42px] items-center gap-2 rounded-md border border-white/20 px-4 py-2 text-sm font-medium text-[#F4F6F4] transition-colors hover:border-white/50 whitespace-nowrap cursor-pointer"
+            className="flex min-h-[42px] items-center gap-2 rounded-md border border-white/20 px-4 py-2 text-sm font-medium text-[#F8FAFC] transition-colors hover:border-white/50 whitespace-nowrap cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Voltar ao chaveamento</span>
@@ -615,7 +645,7 @@ export function MatchArenaView({
           <button
             type="button"
             onClick={() => onNavigate('lobby')}
-            className="min-h-[42px] rounded-md border border-white/20 px-4 py-2 text-sm font-medium text-[#F4F6F4] transition-colors hover:border-white/50 whitespace-nowrap cursor-pointer"
+            className="min-h-[42px] rounded-md border border-white/20 px-4 py-2 text-sm font-medium text-[#F8FAFC] transition-colors hover:border-white/50 whitespace-nowrap cursor-pointer"
           >
             Ver sala de espera
           </button>

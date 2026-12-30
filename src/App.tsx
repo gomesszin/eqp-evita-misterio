@@ -45,6 +45,7 @@ import {
   advanceMatchQuestion,
   batchAddMatchQuestions,
   deleteMatchQuestion,
+  drawAndLaunchExtraQuestion,
   enterPlayerGuessMode,
   finishMatchWithWinner,
   launchMatchQuestion,
@@ -708,27 +709,74 @@ export default function App() {
     [activeRoomCode, roomDoc, currentUid]
   );
 
-  const handleNextQuestion = async (
-    matchId: MatchId,
-    nextIndex: number,
-    durationSec: number
-  ) => {
-    if (!liveRoom || !liveRoom.isHost) return;
-    setBusyMatchId(matchId);
-    setActionError(null);
-    try {
-      await advanceMatchQuestion(
-        liveRoom.room.code,
-        matchId,
-        nextIndex,
-        durationSec
-      );
-    } catch (error) {
-      setActionError(formatUserError(error, 'Erro ao avançar pergunta.'));
-    } finally {
-      setBusyMatchId(null);
-    }
-  };
+  const handleNextQuestion = useCallback(
+    async (
+      matchId: MatchId,
+      nextIndex: number,
+      durationSec: number,
+      questionText = ''
+    ) => {
+      if (!activeRoomCode || !roomDoc || roomDoc.hostId !== currentUid) return;
+      setBusyMatchId(matchId);
+      setActionError(null);
+      try {
+        await advanceMatchQuestion(
+          activeRoomCode,
+          matchId,
+          nextIndex,
+          durationSec,
+          questionText
+        );
+      } catch (error) {
+        setActionError(formatUserError(error, 'Erro ao avançar pergunta.'));
+      } finally {
+        setBusyMatchId(null);
+      }
+    },
+    [activeRoomCode, roomDoc, currentUid]
+  );
+
+  const handleAutoExtraQuestion = useCallback(
+    async (matchId: MatchId) => {
+      if (!activeRoomCode || !roomDoc || roomDoc.hostId !== currentUid) return;
+      setBusyMatchId(matchId);
+      setActionError(null);
+      try {
+        const existing =
+          matchId === 'semi1'
+            ? semi1Questions
+            : matchId === 'semi2'
+              ? semi2Questions
+              : finalQuestions;
+        const otherTexts =
+          matchId === 'semi1'
+            ? semi2Questions.map((q) => q.text)
+            : matchId === 'semi2'
+              ? semi1Questions.map((q) => q.text)
+              : [...semi1Questions, ...semi2Questions].map((q) => q.text);
+        await drawAndLaunchExtraQuestion(
+          activeRoomCode,
+          matchId,
+          existing,
+          otherTexts
+        );
+      } catch (error) {
+        setActionError(
+          formatUserError(error, 'Erro ao sortear pergunta extra de desempate.')
+        );
+      } finally {
+        setBusyMatchId(null);
+      }
+    },
+    [
+      activeRoomCode,
+      roomDoc,
+      currentUid,
+      semi1Questions,
+      semi2Questions,
+      finalQuestions,
+    ]
+  );
 
   const handleSubmitAnswer = async (
     matchId: MatchId,
@@ -757,7 +805,8 @@ export default function App() {
   const handleEnterGuessMode = async (
     matchId: MatchId,
     playerNumber: 1 | 2,
-    questionIndex: number
+    questionIndex: number,
+    stoppedWordCount: number
   ) => {
     if (!liveRoom) return;
     setBusyMatchId(matchId);
@@ -767,10 +816,11 @@ export default function App() {
         liveRoom.room.code,
         matchId,
         playerNumber,
-        questionIndex
+        questionIndex,
+        stoppedWordCount
       );
     } catch (error) {
-      setActionError(formatUserError(error, 'Erro ao ativar o modo chute.'));
+      setActionError(formatUserError(error, 'Erro ao acionar o botão Adivinhar.'));
     } finally {
       setBusyMatchId(null);
     }
@@ -901,7 +951,7 @@ export default function App() {
   const finalLabel = `${getPlayerLabel(liveRoom?.room.semiAWinnerUid ?? semi1?.winnerUid, 'Vencedor Semi 1')} × ${getPlayerLabel(liveRoom?.room.semiBWinnerUid ?? semi2?.winnerUid, 'Vencedor Semi 2')}`;
 
   return (
-    <div className="flex min-h-svh flex-col bg-[#090D0B] text-[#F4F6F4]">
+    <div className="flex min-h-svh flex-col bg-[#070B14] text-[#F8FAFC]">
       <Header
         currentScreen={currentScreen}
         hasActiveRoom={liveRoom !== null}
@@ -977,6 +1027,7 @@ export default function App() {
             onSkipSpeechReveal={handleSkipSpeechReveal}
             onRevealQuestion={handleRevealQuestion}
             onNextQuestion={handleNextQuestion}
+            onAutoExtraQuestion={handleAutoExtraQuestion}
             onSubmitAnswer={handleSubmitAnswer}
             onEnterGuessMode={handleEnterGuessMode}
             onSubmitGuess={handleSubmitGuess}

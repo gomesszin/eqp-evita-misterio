@@ -69,6 +69,8 @@ export interface SemifinalMatchDocument {
   p2Mode?: AnswerMode;
   p1GuessText?: string;
   p2GuessText?: string;
+  buzzedByUid?: string | null;
+  buzzedWordCount?: number;
   winnerUid: string | null;
   updatedAt: Timestamp | null;
 }
@@ -104,7 +106,9 @@ export interface LiveRoomState {
 }
 
 export const ASSETS = {
-  heroStadium: '/src/assets/images/hero_stadium_night_1798487062266.jpg',
-  trophyFinal: '/src/assets/images/trophy_arena_final_1798487061511.jpg',
-  pitchOverhead: '/src/assets/images/pitch_tactics_bg_1798487060490.jpg',
+  heroPlayers: '/src/assets/images/hero_players_action_1798595967110.jpg',
+  strikerVolley: '/src/assets/images/striker_bicycle_shot_1798595967230.jpg',
+  goalkeeperSave: '/src/assets/images/goalkeeper_epic_save_1798595965689.jpg',
+  championCelebration: '/src/assets/images/player_celebration_final_1798595968089.jpg',
+  pitchDuel: '/src/assets/images/football_match_aerial_1798595966126.jpg',
 } as const;

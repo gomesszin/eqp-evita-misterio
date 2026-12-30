@@ -194,6 +194,8 @@ service cloud.firestore {
           'p2Mode',
           'p1GuessText',
           'p2GuessText',
+          'buzzedByUid',
+          'buzzedWordCount',
           'winnerUid',
           'countdownEndsAt',
           'updatedAt'
@@ -242,6 +244,8 @@ service cloud.firestore {
         && (!('p2Mode' in data) || data.p2Mode in ['options', 'guess'])
         && (!('p1GuessText' in data) || (data.p1GuessText is string && data.p1GuessText.size() <= 100))
         && (!('p2GuessText' in data) || (data.p2GuessText is string && data.p2GuessText.size() <= 100))
+        && (!('buzzedByUid' in data) || isValidOptionalUid(data.buzzedByUid))
+        && (!('buzzedWordCount' in data) || (data.buzzedWordCount is int && data.buzzedWordCount >= 0 && data.buzzedWordCount <= 200))
         && isValidOptionalUid(data.winnerUid)
         && (!('countdownEndsAt' in data) || data.countdownEndsAt == null || data.countdownEndsAt is timestamp)
         && data.updatedAt is timestamp;
@@ -551,30 +555,44 @@ service cloud.firestore {
                 'p2Mode',
                 'p1GuessText',
                 'p2GuessText',
+                'buzzedByUid',
+                'buzzedWordCount',
                 'winnerUid',
                 'countdownEndsAt',
                 'updatedAt'
               ])
             )
-            // Tier 2a: Player 1 locks into free-text guess mode (blocks A-E alternatives)
+            // Tier 2a: Player 1 presses Adivinhar first (atomic exclusive buzzer lock)
             || (
               existing().status == 'active'
               && existing().questionPhase == 'answering'
               && request.auth.uid == existing().player1Uid
               && existing().p1AnsweredIndex != existing().currentQuestionIndex
+              && (!('buzzedByUid' in existing()) || existing().buzzedByUid == null)
               && (!('p1Mode' in existing()) || existing().p1Mode != 'guess')
+              && incoming().buzzedByUid == request.auth.uid
+              && incoming().buzzedWordCount is int
+              && incoming().buzzedWordCount >= 1
+              && incoming().buzzedWordCount <= 200
               && incoming().p1Mode == 'guess'
+              && incoming().questionDurationSec == 10
+              && incoming().questionEndsAt is timestamp
               && incoming().diff(existing()).affectedKeys().hasOnly([
+                'buzzedByUid',
+                'buzzedWordCount',
                 'p1Mode',
+                'questionDurationSec',
+                'questionEndsAt',
                 'updatedAt'
               ])
             )
-            // Tier 2b: Player 1 submits free-text guess (no duplicates, no A-E fallback)
+            // Tier 2b: Player 1 submits free-text answer (only if not locked out by Player 2)
             || (
               existing().status == 'active'
               && existing().questionPhase == 'answering'
               && request.auth.uid == existing().player1Uid
               && existing().p1AnsweredIndex != existing().currentQuestionIndex
+              && (!('buzzedByUid' in existing()) || existing().buzzedByUid == null || existing().buzzedByUid == request.auth.uid)
               && incoming().p1AnsweredIndex == existing().currentQuestionIndex
               && incoming().p1Choice == -1
               && incoming().p1Mode == 'guess'
@@ -589,41 +607,56 @@ service cloud.firestore {
                 'updatedAt'
               ])
             )
-            // Tier 2c: Player 1 submits A-E option (only if NOT locked into guess mode)
+            // Tier 2c: Player 1 clicks A-E option first (atomically locks out Player 2)
             || (
               existing().status == 'active'
               && existing().questionPhase == 'answering'
               && request.auth.uid == existing().player1Uid
               && existing().p1AnsweredIndex != existing().currentQuestionIndex
+              && (!('buzzedByUid' in existing()) || existing().buzzedByUid == null)
               && (!('p1Mode' in existing()) || existing().p1Mode != 'guess')
+              && incoming().buzzedByUid == request.auth.uid
               && incoming().p1AnsweredIndex == existing().currentQuestionIndex
               && incoming().p1Choice >= 0
               && incoming().p1Choice <= 4
               && incoming().diff(existing()).affectedKeys().hasOnly([
+                'buzzedByUid',
                 'p1AnsweredIndex',
                 'p1Choice',
                 'updatedAt'
               ])
             )
-            // Tier 3a: Player 2 locks into free-text guess mode (blocks A-E alternatives)
+            // Tier 3a: Player 2 presses Adivinhar first (atomic exclusive buzzer lock)
             || (
               existing().status == 'active'
               && existing().questionPhase == 'answering'
               && request.auth.uid == existing().player2Uid
               && existing().p2AnsweredIndex != existing().currentQuestionIndex
+              && (!('buzzedByUid' in existing()) || existing().buzzedByUid == null)
               && (!('p2Mode' in existing()) || existing().p2Mode != 'guess')
+              && incoming().buzzedByUid == request.auth.uid
+              && incoming().buzzedWordCount is int
+              && incoming().buzzedWordCount >= 1
+              && incoming().buzzedWordCount <= 200
               && incoming().p2Mode == 'guess'
+              && incoming().questionDurationSec == 10
+              && incoming().questionEndsAt is timestamp
               && incoming().diff(existing()).affectedKeys().hasOnly([
+                'buzzedByUid',
+                'buzzedWordCount',
                 'p2Mode',
+                'questionDurationSec',
+                'questionEndsAt',
                 'updatedAt'
               ])
             )
-            // Tier 3b: Player 2 submits free-text guess (no duplicates, no A-E fallback)
+            // Tier 3b: Player 2 submits free-text answer (only if not locked out by Player 1)
             || (
               existing().status == 'active'
               && existing().questionPhase == 'answering'
               && request.auth.uid == existing().player2Uid
               && existing().p2AnsweredIndex != existing().currentQuestionIndex
+              && (!('buzzedByUid' in existing()) || existing().buzzedByUid == null || existing().buzzedByUid == request.auth.uid)
               && incoming().p2AnsweredIndex == existing().currentQuestionIndex
               && incoming().p2Choice == -1
               && incoming().p2Mode == 'guess'
@@ -638,17 +671,20 @@ service cloud.firestore {
                 'updatedAt'
               ])
             )
-            // Tier 3c: Player 2 submits A-E option (only if NOT locked into guess mode)
+            // Tier 3c: Player 2 clicks A-E option first (atomically locks out Player 1)
             || (
               existing().status == 'active'
               && existing().questionPhase == 'answering'
               && request.auth.uid == existing().player2Uid
               && existing().p2AnsweredIndex != existing().currentQuestionIndex
+              && (!('buzzedByUid' in existing()) || existing().buzzedByUid == null)
               && (!('p2Mode' in existing()) || existing().p2Mode != 'guess')
+              && incoming().buzzedByUid == request.auth.uid
               && incoming().p2AnsweredIndex == existing().currentQuestionIndex
               && incoming().p2Choice >= 0
               && incoming().p2Choice <= 4
               && incoming().diff(existing()).affectedKeys().hasOnly([
+                'buzzedByUid',
                 'p2AnsweredIndex',
                 'p2Choice',
                 'updatedAt'

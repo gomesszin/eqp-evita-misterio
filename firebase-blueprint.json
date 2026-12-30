@@ -218,7 +218,17 @@
         "p2GuessText": {
           "type": "string",
           "maxLength": 100,
-          "description": "Texto do chute livre enviado pelo Jogador 2."
+          "description": "Texto do palpite livre enviado pelo Jogador 2."
+        },
+        "buzzedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID do primeiro jogador que apertou Adivinhar e travou a pergunta."
+        },
+        "buzzedWordCount": {
+          "type": "integer",
+          "description": "Quantidade exata de palavras reveladas no instante em que o botão Adivinhar foi acionado."
         },
         "winnerUid": {
           "type": "string"

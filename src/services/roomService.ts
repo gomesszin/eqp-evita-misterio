@@ -16,6 +16,12 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  AUTO_QUESTIONS_PER_MATCH,
+  computeTotalQuestionDurationSec,
+  drawQuestionsByPhase,
+  normalizeQuestionKey,
+} from './questionDraw';
+import {
   generateRoomCode,
   MAX_PLAYERS,
   NICKNAME_MAX,
@@ -430,114 +436,178 @@ export async function startChampionship(
   const roomRef = doc(db, 'rooms', code);
   const semi1Ref = doc(db, 'rooms', code, 'matches', 'semi1');
   const semi2Ref = doc(db, 'rooms', code, 'matches', 'semi2');
+  const semi1QuestionsCol = collection(db, 'rooms', code, 'matches', 'semi1', 'questions');
+  const semi2QuestionsCol = collection(db, 'rooms', code, 'matches', 'semi2', 'questions');
 
   try {
-    const [semi1Snap, semi2Snap] = await Promise.all([
+    const [semi1Snap, semi2Snap, semi1QSnap, semi2QSnap] = await Promise.all([
       getDoc(semi1Ref),
       getDoc(semi2Ref),
+      getDocs(query(semi1QuestionsCol, limit(30))),
+      getDocs(query(semi2QuestionsCol, limit(30))),
     ]);
 
+    const existingSemi1 = semi1QSnap.docs
+      .map((d) => ({
+        index: Number(d.data().index ?? 0),
+        text: String(d.data().text ?? ''),
+        durationSec: Number(d.data().durationSec ?? 20),
+      }))
+      .sort((a, b) => a.index - b.index);
+    const existingSemi2 = semi2QSnap.docs
+      .map((d) => ({
+        index: Number(d.data().index ?? 0),
+        text: String(d.data().text ?? ''),
+        durationSec: Number(d.data().durationSec ?? 20),
+      }))
+      .sort((a, b) => a.index - b.index);
+
+    const usedTexts = new Set<string>();
+    existingSemi1.forEach((q) => usedTexts.add(normalizeQuestionKey(q.text)));
+    existingSemi2.forEach((q) => usedTexts.add(normalizeQuestionKey(q.text)));
+
+    const neededSemi1 = Math.max(0, AUTO_QUESTIONS_PER_MATCH - existingSemi1.length);
+    const neededSemi2 = Math.max(0, AUTO_QUESTIONS_PER_MATCH - existingSemi2.length);
+
+    // Sorteia 15 perguntas únicas (Fácil/Média) para cada semifinal, sem repetição entre elas
+    const drawnSemi1 = drawQuestionsByPhase('semifinal', neededSemi1, usedTexts);
+    const drawnSemi2 = drawQuestionsByPhase('semifinal', neededSemi2, usedTexts);
+
+    const semi1Total = existingSemi1.length + drawnSemi1.length;
+    const semi2Total = existingSemi2.length + drawnSemi2.length;
+
+    const firstSemi1 = existingSemi1[0] ?? drawnSemi1[0];
+    const firstSemi2 = existingSemi2[0] ?? drawnSemi2[0];
+
+    const now = Date.now();
+    const startedAt = Timestamp.fromMillis(now);
+
+    const semi1Duration = computeTotalQuestionDurationSec(
+      firstSemi1?.durationSec ?? 20,
+      firstSemi1?.text ?? ''
+    );
+    const semi2Duration = computeTotalQuestionDurationSec(
+      firstSemi2?.durationSec ?? 20,
+      firstSemi2?.text ?? ''
+    );
+
+    const semi1EndsAt = Timestamp.fromMillis(now + semi1Duration * 1000);
+    const semi2EndsAt = Timestamp.fromMillis(now + semi2Duration * 1000);
+
     const batch = writeBatch(db);
+    const baseTime = now;
+
+    const semi1StartIndex =
+      existingSemi1.length === 0
+        ? 0
+        : Math.max(...existingSemi1.map((q) => q.index)) + 1;
+    drawnSemi1.forEach((q, idx) => {
+      const qId = `auto_s1_${baseTime}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
+      batch.set(
+        doc(db, 'rooms', code, 'matches', 'semi1', 'questions', qId),
+        {
+          index: Math.min(29, semi1StartIndex + idx),
+          text: q.text,
+          options: q.options,
+          correctIndex: q.correctIndex,
+          durationSec: q.durationSec,
+          isExtra: false,
+          createdAt: serverTimestamp(),
+        }
+      );
+    });
+
+    const semi2StartIndex =
+      existingSemi2.length === 0
+        ? 0
+        : Math.max(...existingSemi2.map((q) => q.index)) + 1;
+    drawnSemi2.forEach((q, idx) => {
+      const qId = `auto_s2_${baseTime}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
+      batch.set(
+        doc(db, 'rooms', code, 'matches', 'semi2', 'questions', qId),
+        {
+          index: Math.min(29, semi2StartIndex + idx),
+          text: q.text,
+          options: q.options,
+          correctIndex: q.correctIndex,
+          durationSec: q.durationSec,
+          isExtra: false,
+          createdAt: serverTimestamp(),
+        }
+      );
+    });
+
+    const semi1Payload = {
+      player1Uid: playerUids[0],
+      player2Uid: playerUids[1],
+      status: 'active' as const,
+      currentQuestionIndex: 0,
+      questionCount: semi1Total,
+      questionPhase: 'answering' as const,
+      questionDurationSec: semi1Duration,
+      questionStartedAt: startedAt,
+      questionEndsAt: semi1EndsAt,
+      score1: 0,
+      score2: 0,
+      p1AnsweredIndex: -1,
+      p2AnsweredIndex: -1,
+      p1Choice: -1,
+      p2Choice: -1,
+      p1Mode: 'options' as const,
+      p2Mode: 'options' as const,
+      p1GuessText: '',
+      p2GuessText: '',
+      buzzedByUid: null,
+      buzzedWordCount: 0,
+      winnerUid: null,
+      updatedAt: serverTimestamp(),
+    };
 
     if (semi1Snap.exists()) {
-      batch.update(semi1Ref, {
-        player1Uid: playerUids[0],
-        player2Uid: playerUids[1],
-        status: 'active',
-        currentQuestionIndex: 0,
-        questionPhase: 'waiting',
-        questionEndsAt: null,
-        questionStartedAt: null,
-        score1: 0,
-        score2: 0,
-        p1AnsweredIndex: -1,
-        p2AnsweredIndex: -1,
-        p1Choice: -1,
-        p2Choice: -1,
-        p1Mode: 'options',
-        p2Mode: 'options',
-        p1GuessText: '',
-        p2GuessText: '',
-        winnerUid: null,
-        updatedAt: serverTimestamp(),
-      });
+      batch.update(semi1Ref, semi1Payload);
     } else {
       batch.set(semi1Ref, {
         matchId: 'semi1',
         roomCode: code,
         label: 'Semifinal 1',
-        player1Uid: playerUids[0],
-        player2Uid: playerUids[1],
-        status: 'active',
-        currentQuestionIndex: 0,
-        questionCount: 0,
-        questionPhase: 'waiting',
-        questionDurationSec: 20,
-        questionEndsAt: null,
-        questionStartedAt: null,
-        score1: 0,
-        score2: 0,
-        p1AnsweredIndex: -1,
-        p2AnsweredIndex: -1,
-        p1Choice: -1,
-        p2Choice: -1,
-        p1Mode: 'options',
-        p2Mode: 'options',
-        p1GuessText: '',
-        p2GuessText: '',
-        winnerUid: null,
-        updatedAt: serverTimestamp(),
+        ...semi1Payload,
       });
     }
 
+    const semi2Payload = {
+      player1Uid: playerUids[2],
+      player2Uid: playerUids[3],
+      status: 'active' as const,
+      currentQuestionIndex: 0,
+      questionCount: semi2Total,
+      questionPhase: 'answering' as const,
+      questionDurationSec: semi2Duration,
+      questionStartedAt: startedAt,
+      questionEndsAt: semi2EndsAt,
+      score1: 0,
+      score2: 0,
+      p1AnsweredIndex: -1,
+      p2AnsweredIndex: -1,
+      p1Choice: -1,
+      p2Choice: -1,
+      p1Mode: 'options' as const,
+      p2Mode: 'options' as const,
+      p1GuessText: '',
+      p2GuessText: '',
+      buzzedByUid: null,
+      buzzedWordCount: 0,
+      winnerUid: null,
+      updatedAt: serverTimestamp(),
+    };
+
     if (semi2Snap.exists()) {
-      batch.update(semi2Ref, {
-        player1Uid: playerUids[2],
-        player2Uid: playerUids[3],
-        status: 'active',
-        currentQuestionIndex: 0,
-        questionPhase: 'waiting',
-        questionEndsAt: null,
-        questionStartedAt: null,
-        score1: 0,
-        score2: 0,
-        p1AnsweredIndex: -1,
-        p2AnsweredIndex: -1,
-        p1Choice: -1,
-        p2Choice: -1,
-        p1Mode: 'options',
-        p2Mode: 'options',
-        p1GuessText: '',
-        p2GuessText: '',
-        winnerUid: null,
-        updatedAt: serverTimestamp(),
-      });
+      batch.update(semi2Ref, semi2Payload);
     } else {
       batch.set(semi2Ref, {
         matchId: 'semi2',
         roomCode: code,
         label: 'Semifinal 2',
-        player1Uid: playerUids[2],
-        player2Uid: playerUids[3],
-        status: 'active',
-        currentQuestionIndex: 0,
-        questionCount: 0,
-        questionPhase: 'waiting',
-        questionDurationSec: 20,
-        questionEndsAt: null,
-        questionStartedAt: null,
-        score1: 0,
-        score2: 0,
-        p1AnsweredIndex: -1,
-        p2AnsweredIndex: -1,
-        p1Choice: -1,
-        p2Choice: -1,
-        p1Mode: 'options',
-        p2Mode: 'options',
-        p1GuessText: '',
-        p2GuessText: '',
-        winnerUid: null,
-        updatedAt: serverTimestamp(),
+        ...semi2Payload,
       });
     }
 
@@ -588,64 +658,86 @@ export async function advanceToFinal(
   }
   const roomRef = doc(db, 'rooms', code);
   const finalRef = doc(db, 'rooms', code, 'matches', 'final');
+  const finalQuestionsCol = collection(db, 'rooms', code, 'matches', 'final', 'questions');
   const countdownEndsAt = Timestamp.fromMillis(
     Date.now() + FINAL_COUNTDOWN_SEC * 1000
   );
 
   try {
-    const finalSnap = await getDoc(finalRef);
+    const [finalSnap, finalQSnap] = await Promise.all([
+      getDoc(finalRef),
+      getDocs(query(finalQuestionsCol, limit(30))),
+    ]);
+
+    const existingFinal = finalQSnap.docs.map((d) => ({
+      index: Number(d.data().index ?? 0),
+      text: String(d.data().text ?? ''),
+    }));
+    const usedTexts = new Set<string>();
+    existingFinal.forEach((q) => usedTexts.add(normalizeQuestionKey(q.text)));
+
+    const neededFinal = Math.max(0, AUTO_QUESTIONS_PER_MATCH - existingFinal.length);
+    const drawnFinal = drawQuestionsByPhase('dificil', neededFinal, usedTexts);
+    const finalTotal = existingFinal.length + drawnFinal.length;
+
     const batch = writeBatch(db);
+    const baseTime = Date.now();
+    const startIndex =
+      existingFinal.length === 0
+        ? 0
+        : Math.max(...existingFinal.map((q) => q.index)) + 1;
+
+    drawnFinal.forEach((q, idx) => {
+      const qId = `auto_f_${baseTime}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
+      batch.set(
+        doc(db, 'rooms', code, 'matches', 'final', 'questions', qId),
+        {
+          index: Math.min(29, startIndex + idx),
+          text: q.text,
+          options: q.options,
+          correctIndex: q.correctIndex,
+          durationSec: q.durationSec,
+          isExtra: false,
+          createdAt: serverTimestamp(),
+        }
+      );
+    });
+
+    const finalPayload = {
+      player1Uid: semiAWinnerUid,
+      player2Uid: semiBWinnerUid,
+      status: 'active' as const,
+      currentQuestionIndex: 0,
+      questionCount: finalTotal,
+      questionPhase: 'waiting' as const,
+      questionEndsAt: null,
+      questionStartedAt: null,
+      countdownEndsAt,
+      score1: 0,
+      score2: 0,
+      p1AnsweredIndex: -1,
+      p2AnsweredIndex: -1,
+      p1Choice: -1,
+      p2Choice: -1,
+      p1Mode: 'options' as const,
+      p2Mode: 'options' as const,
+      p1GuessText: '',
+      p2GuessText: '',
+      buzzedByUid: null,
+      buzzedWordCount: 0,
+      winnerUid: null,
+      updatedAt: serverTimestamp(),
+    };
 
     if (finalSnap.exists()) {
-      batch.update(finalRef, {
-        player1Uid: semiAWinnerUid,
-        player2Uid: semiBWinnerUid,
-        status: 'active',
-        currentQuestionIndex: 0,
-        questionPhase: 'waiting',
-        questionEndsAt: null,
-        questionStartedAt: null,
-        countdownEndsAt,
-        score1: 0,
-        score2: 0,
-        p1AnsweredIndex: -1,
-        p2AnsweredIndex: -1,
-        p1Choice: -1,
-        p2Choice: -1,
-        p1Mode: 'options',
-        p2Mode: 'options',
-        p1GuessText: '',
-        p2GuessText: '',
-        winnerUid: null,
-        updatedAt: serverTimestamp(),
-      });
+      batch.update(finalRef, finalPayload);
     } else {
       batch.set(finalRef, {
         matchId: 'final',
         roomCode: code,
         label: 'Grande Final',
-        player1Uid: semiAWinnerUid,
-        player2Uid: semiBWinnerUid,
-        status: 'active',
-        currentQuestionIndex: 0,
-        questionCount: 0,
-        questionPhase: 'waiting',
         questionDurationSec: 20,
-        questionEndsAt: null,
-        questionStartedAt: null,
-        countdownEndsAt,
-        score1: 0,
-        score2: 0,
-        p1AnsweredIndex: -1,
-        p2AnsweredIndex: -1,
-        p1Choice: -1,
-        p2Choice: -1,
-        p1Mode: 'options',
-        p2Mode: 'options',
-        p1GuessText: '',
-        p2GuessText: '',
-        winnerUid: null,
-        updatedAt: serverTimestamp(),
+        ...finalPayload,
       });
     }
 

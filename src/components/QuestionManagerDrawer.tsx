@@ -81,8 +81,8 @@ function matchesDifficulty(
 }
 
 const DIFFICULTY_BADGE_STYLES: Record<QuestionDifficulty, string> = {
-  facil: 'bg-[#22C55E]/15 text-[#4ADE80]',
-  media: 'bg-[#FACC15]/15 text-[#FDE047]',
+  facil: 'bg-[#38BDF8]/15 text-[#7DD3FC]',
+  media: 'bg-[#F59E0B]/15 text-[#FDE68A]',
   dificil: 'bg-[#EF4444]/15 text-[#FCA5A5]',
 };
 
@@ -331,14 +331,14 @@ export function QuestionManagerDrawer({
       aria-label="Banco de perguntas do campeonato"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm"
     >
-      <div className="flex max-h-[92svh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0E1411] shadow-2xl">
+      <div className="flex max-h-[92svh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0B1222] shadow-2xl">
         {/* Cabeçalho */}
         <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6">
           <div>
-            <p className="text-xs font-medium text-[#FACC15]">
+            <p className="text-xs font-medium text-[#F59E0B]">
               Perguntas próprias · 5 alternativas (A a E)
             </p>
-            <h2 className="font-display text-2xl font-bold text-[#F4F6F4] sm:text-3xl">
+            <h2 className="font-display text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
               Gerenciar Perguntas
             </h2>
           </div>
@@ -346,7 +346,7 @@ export function QuestionManagerDrawer({
             type="button"
             onClick={onClose}
             aria-label="Fechar editor de perguntas"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-white/15 text-[#9AA8A0] transition-colors hover:border-white/40 hover:text-[#F4F6F4] cursor-pointer"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-white/15 text-[#94A3B8] transition-colors hover:border-white/40 hover:text-[#F8FAFC] cursor-pointer"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -354,7 +354,7 @@ export function QuestionManagerDrawer({
 
         {/* Seletor entre Semifinal 1, Semifinal 2 e Grande Final */}
         <div className="border-b border-white/10 px-5 py-3 sm:px-6">
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/10 bg-[#090D0B] p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/10 bg-[#070B14] p-1">
             {(
               [
                 { id: 'semi1' as MatchId, count: semi1Questions.length },
@@ -376,9 +376,9 @@ export function QuestionManagerDrawer({
                   className={`min-h-[40px] rounded-md px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer sm:px-3 sm:text-sm ${
                     active
                       ? tab.id === 'final'
-                        ? 'bg-[#FACC15] text-[#090D0B]'
-                        : 'bg-[#22C55E] text-[#090D0B]'
-                      : 'text-[#9AA8A0] hover:text-[#F4F6F4]'
+                        ? 'bg-[#F59E0B] text-[#070B14]'
+                        : 'bg-[#38BDF8] text-[#070B14]'
+                      : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
                   {MATCH_NAMES[tab.id]} ({tab.count})
@@ -386,9 +386,9 @@ export function QuestionManagerDrawer({
               );
             })}
           </div>
-          <p className="mt-2 text-xs text-[#9AA8A0]">
+          <p className="mt-2 text-xs text-[#94A3B8]">
             Fase selecionada:{' '}
-            <strong className="text-[#F4F6F4]">
+            <strong className="text-[#F8FAFC]">
               {MATCH_NAMES[selectedMatch]} · {activeLabel}
             </strong>
           </p>
@@ -397,7 +397,7 @@ export function QuestionManagerDrawer({
         {/* Formulário Manual / Banco Pronto + Lista */}
         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
           {/* Alternador entre criar manualmente e importar do banco */}
-          <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-[#090D0B] p-1">
+          <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-[#070B14] p-1">
             <button
               type="button"
               onClick={() => {
@@ -407,8 +407,8 @@ export function QuestionManagerDrawer({
               }}
               className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
                 drawerTab === 'manual'
-                  ? 'bg-[#17211C] text-[#F4F6F4] border border-white/15'
-                  : 'text-[#9AA8A0] hover:text-[#F4F6F4]'
+                  ? 'bg-[#16223D] text-[#F8FAFC] border border-white/15'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -423,8 +423,8 @@ export function QuestionManagerDrawer({
               }}
               className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
                 drawerTab === 'bank'
-                  ? 'bg-[#22C55E] text-[#090D0B]'
-                  : 'text-[#9AA8A0] hover:text-[#F4F6F4]'
+                  ? 'bg-[#38BDF8] text-[#070B14]'
+                  : 'text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
             >
               <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
@@ -435,7 +435,7 @@ export function QuestionManagerDrawer({
           {drawerTab === 'bank' ? (
             <div className="space-y-4">
               {selectedMatch === 'final' && extraMode && (
-                <div className="rounded-lg border border-[#FACC15]/45 bg-[#FACC15]/10 px-3.5 py-2.5 text-xs text-[#FEF08A]">
+                <div className="rounded-lg border border-[#F59E0B]/45 bg-[#F59E0B]/10 px-3.5 py-2.5 text-xs text-[#FDE68A]">
                   <strong>Empate na Grande Final:</strong> escolha ou sorteie 1
                   pergunta extra abaixo. Ela será marcada como{' '}
                   <strong>DESEMPATE</strong>.
@@ -443,18 +443,18 @@ export function QuestionManagerDrawer({
               )}
 
               {/* Ações rápidas de sorteio */}
-              <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#111814] p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="text-xs text-[#C3CDC7]">
-                  <p className="font-semibold text-[#F4F6F4]">
+              <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#0F172A] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-xs text-[#CBD5E1]">
+                  <p className="font-semibold text-[#F8FAFC]">
                     Sortear direto para {MATCH_NAMES[selectedMatch]}
                   </p>
-                  <p className="mt-0.5 text-[#9AA8A0] tabular-nums">
+                  <p className="mt-0.5 text-[#94A3B8] tabular-nums">
                     Nível:{' '}
                     <strong
                       className={
                         bankDifficulty === 'dificil'
                           ? 'text-[#FCA5A5]'
-                          : 'text-[#22C55E]'
+                          : 'text-[#38BDF8]'
                       }
                     >
                       {DIFFICULTY_LABELS[bankDifficulty]}
@@ -470,10 +470,10 @@ export function QuestionManagerDrawer({
                       type="button"
                       disabled={busy || remainingSlots <= 0}
                       onClick={() => void handleRandomFill(qty)}
-                      className={`flex min-h-[38px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold text-[#090D0B] transition-colors disabled:opacity-40 cursor-pointer whitespace-nowrap ${
+                      className={`flex min-h-[38px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold text-[#070B14] transition-colors disabled:opacity-40 cursor-pointer whitespace-nowrap ${
                         selectedMatch === 'final'
-                          ? 'bg-[#FACC15] hover:bg-[#EAB308]'
-                          : 'bg-[#22C55E] hover:bg-[#16A34A]'
+                          ? 'bg-[#F59E0B] hover:bg-[#D97706]'
+                          : 'bg-[#38BDF8] hover:bg-[#0EA5E9]'
                       }`}
                     >
                       <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -487,7 +487,7 @@ export function QuestionManagerDrawer({
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#9AA8A0]"
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
                     aria-hidden="true"
                   />
                   <input
@@ -495,7 +495,7 @@ export function QuestionManagerDrawer({
                     value={bankSearch}
                     onChange={(e) => setBankSearch(e.target.value)}
                     placeholder="Buscar por time, jogador ou competição..."
-                    className="min-h-[40px] w-full rounded-lg border border-white/15 bg-[#090D0B] pl-9 pr-3 text-xs text-[#F4F6F4] placeholder-[#5C6961] focus:border-[#22C55E] focus:outline-none sm:text-sm"
+                    className="min-h-[40px] w-full rounded-lg border border-white/15 bg-[#070B14] pl-9 pr-3 text-xs text-[#F8FAFC] placeholder-[#64748B] focus:border-[#38BDF8] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <select
@@ -504,7 +504,7 @@ export function QuestionManagerDrawer({
                     setBankDifficulty(e.target.value as DifficultyFilter)
                   }
                   aria-label="Filtrar nível de dificuldade"
-                  className="min-h-[40px] rounded-lg border border-white/15 bg-[#090D0B] px-3 text-xs text-[#F4F6F4] focus:border-[#FACC15] focus:outline-none sm:text-sm"
+                  className="min-h-[40px] rounded-lg border border-white/15 bg-[#070B14] px-3 text-xs text-[#F8FAFC] focus:border-[#F59E0B] focus:outline-none sm:text-sm"
                 >
                   {(
                     [
@@ -526,7 +526,7 @@ export function QuestionManagerDrawer({
                     setBankCategory(e.target.value as QuestionCategory | 'all')
                   }
                   aria-label="Filtrar categoria"
-                  className="min-h-[40px] rounded-lg border border-white/15 bg-[#090D0B] px-3 text-xs text-[#F4F6F4] focus:border-[#22C55E] focus:outline-none sm:text-sm"
+                  className="min-h-[40px] rounded-lg border border-white/15 bg-[#070B14] px-3 text-xs text-[#F8FAFC] focus:border-[#38BDF8] focus:outline-none sm:text-sm"
                 >
                   {(
                     Object.keys(CATEGORY_LABELS) as Array<
@@ -541,7 +541,7 @@ export function QuestionManagerDrawer({
               </div>
 
               {bankFeedback && (
-                <div className="rounded-lg border border-[#22C55E]/40 bg-[#22C55E]/10 px-3.5 py-2.5 text-xs font-medium text-[#D1FAE5]">
+                <div className="rounded-lg border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-3.5 py-2.5 text-xs font-medium text-[#E0F2FE]">
                   {bankFeedback}
                 </div>
               )}
@@ -549,10 +549,10 @@ export function QuestionManagerDrawer({
               {formError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-[#FACC15]/40 bg-[#FACC15]/10 px-3.5 py-2.5 text-sm text-[#FEF08A]"
+                  className="flex items-start gap-2 rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3.5 py-2.5 text-sm text-[#FDE68A]"
                 >
                   <AlertCircle
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#FACC15]"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]"
                     aria-hidden="true"
                   />
                   <span>{formError}</span>
@@ -570,13 +570,13 @@ export function QuestionManagerDrawer({
                       key={item.id}
                       className={`rounded-lg border p-3.5 ${
                         alreadyUsed
-                          ? 'border-white/5 bg-[#0B100D] opacity-60'
-                          : 'border-white/10 bg-[#111814]'
+                          ? 'border-white/5 bg-[#0B1222] opacity-60'
+                          : 'border-white/10 bg-[#0F172A]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#9AA8A0]">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#94A3B8]">
                             <span
                               className={`rounded px-1.5 py-0.5 font-semibold ${DIFFICULTY_BADGE_STYLES[item.difficulty]}`}
                             >
@@ -586,7 +586,7 @@ export function QuestionManagerDrawer({
                                   ? 'Média'
                                   : 'Difícil'}
                             </span>
-                            <span className="font-semibold text-[#FACC15]">
+                            <span className="font-semibold text-[#F59E0B]">
                               {CATEGORY_LABELS[item.category]}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -594,20 +594,20 @@ export function QuestionManagerDrawer({
                               {item.durationSec}s
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#22C55E]">
+                            <span className="text-[#38BDF8]">
                               Correta: {OPTION_LETTERS[item.correctIndex]}
                             </span>
                           </div>
-                          <p className="mt-1 text-sm font-medium text-[#F4F6F4]">
+                          <p className="mt-1 text-sm font-medium text-[#F8FAFC]">
                             {item.text}
                           </p>
-                          <div className="mt-1.5 grid grid-cols-1 gap-1 text-xs text-[#9AA8A0] sm:grid-cols-2">
+                          <div className="mt-1.5 grid grid-cols-1 gap-1 text-xs text-[#94A3B8] sm:grid-cols-2">
                             {OPTION_LETTERS.map((letter, oIdx) => (
                               <span
                                 key={letter}
                                 className={
                                   item.correctIndex === oIdx
-                                    ? 'truncate font-semibold text-[#22C55E]'
+                                    ? 'truncate font-semibold text-[#38BDF8]'
                                     : 'truncate'
                                 }
                               >
@@ -620,7 +620,7 @@ export function QuestionManagerDrawer({
                           type="button"
                           disabled={busy || alreadyUsed || remainingSlots <= 0}
                           onClick={() => void handleAddFromBank(item)}
-                          className="flex min-h-[36px] shrink-0 items-center gap-1 rounded-md border border-[#22C55E]/50 px-3 py-1.5 text-xs font-semibold text-[#22C55E] transition-colors hover:bg-[#22C55E] hover:text-[#090D0B] disabled:border-white/15 disabled:text-[#7F8E85] disabled:hover:bg-transparent disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                          className="flex min-h-[36px] shrink-0 items-center gap-1 rounded-md border border-[#38BDF8]/50 px-3 py-1.5 text-xs font-semibold text-[#38BDF8] transition-colors hover:bg-[#38BDF8] hover:text-[#070B14] disabled:border-white/15 disabled:text-[#94A3B8] disabled:hover:bg-transparent disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                         >
                           {alreadyUsed ? (
                             <>
@@ -639,7 +639,7 @@ export function QuestionManagerDrawer({
                   );
                 })}
                 {filteredBank.length === 0 && (
-                  <p className="py-6 text-center text-xs text-[#9AA8A0]">
+                  <p className="py-6 text-center text-xs text-[#94A3B8]">
                     Nenhuma pergunta encontrada para essa busca.
                   </p>
                 )}
@@ -648,7 +648,7 @@ export function QuestionManagerDrawer({
           ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-[#F4F6F4]">
+              <p className="text-sm font-semibold text-[#F8FAFC]">
                 {editingId
                   ? 'Editando pergunta'
                   : selectedMatch === 'final' && isExtra
@@ -659,7 +659,7 @@ export function QuestionManagerDrawer({
                 <button
                   type="button"
                   onClick={() => resetForm(false)}
-                  className="text-xs font-medium text-[#9AA8A0] underline underline-offset-2 hover:text-[#F4F6F4] cursor-pointer"
+                  className="text-xs font-medium text-[#94A3B8] underline underline-offset-2 hover:text-[#F8FAFC] cursor-pointer"
                 >
                   Cancelar edição
                 </button>
@@ -667,7 +667,7 @@ export function QuestionManagerDrawer({
             </div>
 
             {selectedMatch === 'final' && extraMode && !editingId && (
-              <div className="rounded-lg border border-[#FACC15]/45 bg-[#FACC15]/10 px-3.5 py-2.5 text-xs text-[#FEF08A]">
+              <div className="rounded-lg border border-[#F59E0B]/45 bg-[#F59E0B]/10 px-3.5 py-2.5 text-xs text-[#FDE68A]">
                 <strong>Empate na Grande Final:</strong> cadastre uma pergunta
                 extra abaixo para decidir o campeão. Assim que salvar, o botão
                 para lançá-la aparecerá na Arena da Grande Final.
@@ -677,7 +677,7 @@ export function QuestionManagerDrawer({
             <div>
               <label
                 htmlFor="q-text"
-                className="mb-1.5 block text-sm font-medium text-[#F4F6F4]"
+                className="mb-1.5 block text-sm font-medium text-[#F8FAFC]"
               >
                 Enunciado da pergunta
               </label>
@@ -691,7 +691,7 @@ export function QuestionManagerDrawer({
                   if (formError) setFormError(null);
                 }}
                 placeholder="Cole ou digite sua pergunta de futebol..."
-                className="w-full rounded-lg border border-white/15 bg-[#090D0B] px-3.5 py-2.5 text-sm text-[#F4F6F4] placeholder-[#5C6961] focus:border-[#22C55E] focus:outline-none"
+                className="w-full rounded-lg border border-white/15 bg-[#070B14] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:border-[#38BDF8] focus:outline-none"
               />
             </div>
 
@@ -713,7 +713,7 @@ export function QuestionManagerDrawer({
                     <div className="mb-1 flex items-center justify-between">
                       <label
                         htmlFor={`opt-${opt.letter}`}
-                        className="text-xs font-medium text-[#C3CDC7]"
+                        className="text-xs font-medium text-[#CBD5E1]"
                       >
                         Alternativa {opt.letter}
                       </label>
@@ -722,8 +722,8 @@ export function QuestionManagerDrawer({
                         onClick={() => setCorrectIndex(opt.idx)}
                         className={`flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer ${
                           isCorrect
-                            ? 'text-[#22C55E]'
-                            : 'text-[#9AA8A0] hover:text-[#F4F6F4]'
+                            ? 'text-[#38BDF8]'
+                            : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                         }`}
                       >
                         {isCorrect && (
@@ -742,10 +742,10 @@ export function QuestionManagerDrawer({
                         if (formError) setFormError(null);
                       }}
                       placeholder={`Texto da alternativa ${opt.letter}`}
-                      className={`min-h-[42px] w-full rounded-lg border bg-[#090D0B] px-3 py-2 text-sm text-[#F4F6F4] placeholder-[#5C6961] focus:outline-none ${
+                      className={`min-h-[42px] w-full rounded-lg border bg-[#070B14] px-3 py-2 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none ${
                         isCorrect
-                          ? 'border-[#22C55E]/70'
-                          : 'border-white/15 focus:border-[#22C55E]'
+                          ? 'border-[#38BDF8]/70'
+                          : 'border-white/15 focus:border-[#38BDF8]'
                       }`}
                     />
                   </div>
@@ -758,7 +758,7 @@ export function QuestionManagerDrawer({
                 <div className="w-36 sm:w-44">
                   <label
                     htmlFor="q-duration"
-                    className="mb-1 block text-xs font-medium text-[#C3CDC7]"
+                    className="mb-1 block text-xs font-medium text-[#CBD5E1]"
                   >
                     Cronômetro (segundos)
                   </label>
@@ -769,17 +769,17 @@ export function QuestionManagerDrawer({
                     max={MAX_DURATION_SEC}
                     value={durationSec}
                     onChange={(e) => setDurationSec(Number(e.target.value))}
-                    className="min-h-[42px] w-full rounded-lg border border-white/15 bg-[#090D0B] px-3 py-2 font-mono text-sm tabular-nums text-[#FACC15] focus:border-[#FACC15] focus:outline-none"
+                    className="min-h-[42px] w-full rounded-lg border border-white/15 bg-[#070B14] px-3 py-2 font-mono text-sm tabular-nums text-[#F59E0B] focus:border-[#F59E0B] focus:outline-none"
                   />
                 </div>
 
                 {selectedMatch === 'final' && (
-                  <label className="flex min-h-[42px] items-center gap-2 text-xs font-medium text-[#FACC15] cursor-pointer select-none">
+                  <label className="flex min-h-[42px] items-center gap-2 text-xs font-medium text-[#F59E0B] cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={isExtra}
                       onChange={(e) => setIsExtra(e.target.checked)}
-                      className="h-4 w-4 rounded accent-[#FACC15]"
+                      className="h-4 w-4 rounded accent-[#F59E0B]"
                     />
                     <span>Pergunta extra (desempate)</span>
                   </label>
@@ -789,10 +789,10 @@ export function QuestionManagerDrawer({
               <button
                 type="submit"
                 disabled={busy}
-                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-bold text-[#090D0B] transition-colors disabled:opacity-60 whitespace-nowrap cursor-pointer ${
+                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-bold text-[#070B14] transition-colors disabled:opacity-60 whitespace-nowrap cursor-pointer ${
                   selectedMatch === 'final' && isExtra
-                    ? 'bg-[#FACC15] hover:bg-[#EAB308]'
-                    : 'bg-[#22C55E] hover:bg-[#16A34A]'
+                    ? 'bg-[#F59E0B] hover:bg-[#D97706]'
+                    : 'bg-[#38BDF8] hover:bg-[#0EA5E9]'
                 }`}
               >
                 {busy ? (
@@ -815,10 +815,10 @@ export function QuestionManagerDrawer({
             {formError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-[#FACC15]/40 bg-[#FACC15]/10 px-3.5 py-2.5 text-sm text-[#FEF08A]"
+                className="flex items-start gap-2 rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3.5 py-2.5 text-sm text-[#FDE68A]"
               >
                 <AlertCircle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#FACC15]"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]"
                   aria-hidden="true"
                 />
                 <span>{formError}</span>
@@ -829,12 +829,12 @@ export function QuestionManagerDrawer({
 
           {/* Lista de Perguntas Cadastradas */}
           <div className="mt-7 border-t border-white/10 pt-5">
-            <h3 className="font-display text-xl font-bold text-[#F4F6F4]">
+            <h3 className="font-display text-xl font-bold text-[#F8FAFC]">
               Perguntas da {MATCH_NAMES[selectedMatch]} ({activeQuestions.length})
             </h3>
 
             {activeQuestions.length === 0 ? (
-              <p className="mt-3 rounded-lg border border-dashed border-white/15 bg-[#090D0B]/60 px-4 py-6 text-center text-sm text-[#9AA8A0]">
+              <p className="mt-3 rounded-lg border border-dashed border-white/15 bg-[#070B14]/60 px-4 py-6 text-center text-sm text-[#94A3B8]">
                 Nenhuma pergunta cadastrada para esta fase. Insira suas próprias
                 perguntas acima.
               </p>
@@ -845,36 +845,36 @@ export function QuestionManagerDrawer({
                     key={q.id}
                     className={`flex items-start justify-between gap-3 rounded-lg border p-3.5 ${
                       editingId === q.id
-                        ? 'border-[#FACC15]/60 bg-[#1A1B12]'
-                        : 'border-white/10 bg-[#111814]'
+                        ? 'border-[#F59E0B]/60 bg-[#1B1914]'
+                        : 'border-white/10 bg-[#0F172A]'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA8A0] tabular-nums">
-                        <span className="font-mono font-bold text-[#FACC15]">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8] tabular-nums">
+                        <span className="font-mono font-bold text-[#F59E0B]">
                           {idx + 1}.
                         </span>
                         {q.isExtra && (
-                          <span className="rounded bg-[#FACC15]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FACC15]">
+                          <span className="rounded bg-[#F59E0B]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F59E0B]">
                             DESEMPATE
                           </span>
                         )}
                         <span>{q.durationSec}s</span>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#22C55E]">
+                        <span className="text-[#38BDF8]">
                           Correta: {OPTION_LETTERS[q.correctIndex] ?? '—'}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm font-medium text-[#F4F6F4]">
+                      <p className="mt-1 text-sm font-medium text-[#F8FAFC]">
                         {q.text}
                       </p>
-                      <div className="mt-2 grid grid-cols-1 gap-1 text-xs text-[#9AA8A0] sm:grid-cols-2">
+                      <div className="mt-2 grid grid-cols-1 gap-1 text-xs text-[#94A3B8] sm:grid-cols-2">
                         {OPTION_LETTERS.map((letter, oIdx) => (
                           <span
                             key={letter}
                             className={
                               q.correctIndex === oIdx
-                                ? 'truncate font-semibold text-[#22C55E]'
+                                ? 'truncate font-semibold text-[#38BDF8]'
                                 : 'truncate'
                             }
                           >
@@ -890,7 +890,7 @@ export function QuestionManagerDrawer({
                         disabled={busy}
                         onClick={() => handleStartEdit(q)}
                         aria-label={`Editar pergunta ${idx + 1}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-md text-[#9AA8A0] transition-colors hover:bg-white/10 hover:text-[#22C55E] disabled:opacity-40 cursor-pointer"
+                        className="flex h-9 w-9 items-center justify-center rounded-md text-[#94A3B8] transition-colors hover:bg-white/10 hover:text-[#38BDF8] disabled:opacity-40 cursor-pointer"
                       >
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -902,7 +902,7 @@ export function QuestionManagerDrawer({
                           void onDeleteQuestion(selectedMatch, q.id);
                         }}
                         aria-label={`Remover pergunta ${idx + 1}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-md text-[#9AA8A0] transition-colors hover:bg-white/10 hover:text-[#FACC15] disabled:opacity-40 cursor-pointer"
+                        className="flex h-9 w-9 items-center justify-center rounded-md text-[#94A3B8] transition-colors hover:bg-white/10 hover:text-[#F59E0B] disabled:opacity-40 cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
